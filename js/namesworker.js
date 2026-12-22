@@ -26,6 +26,9 @@ self.onmessage = async (e) => {
     else if (m.type === 'lookup') self.postMessage({ type: 'lookedUp', id: m.id, ...lookup(m.names) });
     else if (m.type === 'stats') self.postMessage({ type: 'stats', id: m.id, stats: allStates(m.ids, m.sex, m.y0, m.y1), otherSex: m.withOther ? anyState(m.ids, 1 - m.sex, m.y0, m.y1) : false });
     else if (m.type === 'totals') self.postMessage({ type: 'totals', id: m.id, ...nameTotals(m.state, m.sex, m.y0, m.y1, m.most, m.sort || 0) });
+    else if (m.type === 'moves') self.postMessage({ type: 'moves', id: m.id, ...nameMoves(m.state, m.sex, m.y0, m.y1, m.rising, m.sort || 0) });
+    else if (m.type === 'tops') self.postMessage({ type: 'tops', id: m.id, ...topNames(m.sex) });
+    else if (m.type === 'leaders') self.postMessage({ type: 'leaders', id: m.id, leaders: leaders(m.state, m.sex, m.year, m.most) });
     else if (m.type === 'years') self.postMessage({ type: 'years', id: m.id, years: byYear(m.ids, m.state, m.sex) });
   } catch (err) {
     self.postMessage({ type: m.type + 'Error', id: m.id, message: String((err && err.message) || err) });
@@ -253,11 +256,93 @@ function nameTotals(state, sex, y0, y1, most, sort) {
       for (let r = idx.groupStart[g]; r < idx.groupStart[g + 1]; r++) sums[idx.recName[r]] += idx.recCount[r];
     }
   }
-  if (!idx.keys) idx.keys = idx.names.map((t) => t.toUpperCase());        // For the A-Z order.
-  const keys = idx.keys, found = [];
+  const found = [];
   for (let i = 0; i < sums.length; i++) if (sums[i] > 0) found.push(i);
-  const byName = (a, b) => (keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : 0);
   if (sort) found.sort((a, b) => sort * byName(a, b));
   else found.sort((a, b) => (most ? sums[b] - sums[a] : sums[a] - sums[b]) || byName(a, b));
   return { names: found.map((i) => idx.names[i]), counts: found.map((i) => sums[i]) };
+}
+
+/** The A-Z order of two names of the file (case ignored). */
+function byName(a, b) {
+  if (!idx.keys) idx.keys = idx.names.map((t) => t.toUpperCase());
+  const p = idx.keys[a], q = idx.keys[b];
+  return p < q ? -1 : p > q ? 1 : 0;
+}
+
+/** The Rising / Falling list: the names whose babies per 10,000 of that sex in a state (-1: all of them) went up
+ *  (rising) or down from the year y0 to the year y1, the biggest change first (sort 2: the smallest; 1: A-Z; -1: Z-A):
+ *  {names, from, to, changes}.  from and to are the babies in the two years (0: fewer than 5, not in the file, and counted as none). */
+function nameMoves(state, sex, y0, y1, rising, sort) {
+  const ofYear = (y) => {
+    const sums = new Float64Array(idx.names.length);
+    let total = 0;
+    if (y < idx.firstYear || y > idx.lastYear) return { sums, total };
+    for (let s = state < 0 ? 0 : state; s <= (state < 0 ? idx.states.length - 1 : state); s++) {
+      const g = groupOf(s, sex, y);
+      total += idx.groupTotal[g];
+      for (let r = idx.groupStart[g]; r < idx.groupStart[g + 1]; r++) sums[idx.recName[r]] += idx.recCount[r];
+    }
+    return { sums, total };
+  };
+  const a = ofYear(y0), b = ofYear(y1), found = [], change = new Float64Array(idx.names.length);
+  if (a.total > 0 && b.total > 0) {
+    for (let i = 0; i < change.length; i++) {
+      change[i] = b.sums[i] * 10000 / b.total - a.sums[i] * 10000 / a.total;
+      if (rising ? change[i] > 0 : change[i] < 0) found.push(i);
+    }
+  }
+  if (Math.abs(sort) === 1) found.sort((p, q) => sort * byName(p, q));
+  else found.sort((p, q) => (sort === 2 ? 1 : -1) * (Math.abs(change[p]) - Math.abs(change[q])) || byName(p, q));
+  return { names: found.map((i) => idx.names[i]), from: found.map((i) => a.sums[i]), to: found.map((i) => b.sums[i]), changes: found.map((i) => change[i]) };
+}
+
+const TOP_COLORS = 8;                // How many names have a color of their own on the Top name by state map.
+
+/** Top name by state: per year and state (place year * states + state) the most popular name of a sex, as its place in names
+ *  (-1: no data; equal counts: the first A-Z), and its color 0 to TOP_COLORS - 1 (TOP_COLORS: gray, a name that is
+ *  first in fewer states than those with a color).  A name keeps its color from year to year; a new one takes the color
+ *  not used for the longest time. */
+function topNames(sex) {
+  const { firstYear, numYears, groupStart: gs, recName: rn, recCount: rc } = idx, states = idx.states.length;
+  const top = new Int32Array(numYears * states).fill(-1), color = new Int8Array(numYears * states).fill(-1);
+  const names = [], placeOf = new Map(), nameOfColor = new Array(TOP_COLORS).fill(-1), lastUsed = new Array(TOP_COLORS).fill(-1);
+  for (let y = 0; y < numYears; y++) {
+    const wins = new Map();
+    for (let s = 0; s < states; s++) {
+      const g = groupOf(s, sex, firstYear + y);
+      let best = -1, count = 0;
+      for (let r = gs[g]; r < gs[g + 1]; r++) {
+        if (rc[r] > count || (rc[r] === count && byName(rn[r], best) < 0)) { best = rn[r]; count = rc[r]; }
+      }
+      if (best < 0) continue;
+      if (!placeOf.has(best)) { placeOf.set(best, names.length); names.push(idx.names[best]); }
+      top[y * states + s] = best;
+      wins.set(best, (wins.get(best) || 0) + 1);
+    }
+    const colored = [...wins.keys()].sort((a, b) => wins.get(b) - wins.get(a) || byName(a, b)).slice(0, TOP_COLORS), colorOf = new Map();
+    for (const n of colored) { const c = nameOfColor.indexOf(n); if (c >= 0) { colorOf.set(n, c); lastUsed[c] = y; } }
+    for (const n of colored) {
+      if (colorOf.has(n)) continue;
+      let c = -1;
+      for (let i = 0; i < TOP_COLORS; i++) if (lastUsed[i] < y && (c < 0 || lastUsed[i] < lastUsed[c])) c = i;
+      nameOfColor[c] = n;
+      colorOf.set(n, c);
+      lastUsed[c] = y;
+    }
+    for (let s = y * states; s < (y + 1) * states; s++) {
+      if (top[s] < 0) continue;
+      color[s] = colorOf.has(top[s]) ? colorOf.get(top[s]) : TOP_COLORS;
+      top[s] = placeOf.get(top[s]);
+    }
+  }
+  return { names, top, color };
+}
+
+/** The most popular names of a sex in a state in one year: [{name, count, rank}] (equal counts: A-Z, with the same rank). */
+function leaders(state, sex, year, most) {
+  const g = groupOf(state, sex, year), rows = [];
+  for (let r = idx.groupStart[g]; r < idx.groupStart[g + 1]; r++) rows.push({ i: idx.recName[r], count: idx.recCount[r] });
+  rows.sort((a, b) => b.count - a.count || byName(a.i, b.i));
+  return rows.slice(0, most).map((r) => ({ name: idx.names[r.i], count: r.count, rank: 1 + rows.findIndex((o) => o.count === r.count) }));
 }

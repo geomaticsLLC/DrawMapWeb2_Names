@@ -254,8 +254,25 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 .nlRow span:last-child { font-variant-numeric: tabular-nums; }
 .nlRow:hover { background: #eef3ff; }
 .nlRow.selected { background: #cce4f7; }
+/* Rising / Falling: the babies in the two years, and the change. */
+#nlPanel.moves { min-width: 330px; }
+#nlPanel.moves .nlRow span, #nlPanel .nlSorts span { flex: 0 0 62px; text-align: right; font-variant-numeric: tabular-nums; box-sizing: border-box; }
+#nlPanel.moves .nlRow { gap: 0; }
+#nlPanel.moves .nlRow span:first-child { flex: 1 1 0; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+#nlPanel.moves .nlRow span:last-child { flex: 0 0 84px; }
+#nlPanel .nlSorts span { background: #f0f0f0; border-top: 1px solid #ccc; padding: 4px 0 3px; }
+#nlPanel.moves .nlSorts button { flex: 1 1 0; border-right: 0; }
+#nlPanel.moves .nlSorts button:last-child { flex: 0 0 94px; padding: 3px 9px 3px 0; border-right: 1px solid #ccc; }
 #nlNote { padding: 4px 10px 2px; font-size: 0.88em; }
 #nlPanel .mkButtons { border-top: 0; }
+
+/* Top name by state. */
+#tnPanel { width: 340px; }
+#tnPanel .cpRow { display: flex; align-items: center; gap: 8px; padding: 8px 10px 0; }
+#tnPanel .cpYears { margin-left: auto; }
+#tnYearText { min-width: 34px; font-variant-numeric: tabular-nums; }
+#tnYear { display: block; width: calc(100% - 20px); margin: 6px 10px 2px; }
+#tnInfo { padding: 2px 10px 4px; min-height: 1.3em; }
 
 /* Compare names. */
 #cpPanel { width: 580px; height: 380px; min-width: 400px; min-height: 290px; resize: both; overflow: hidden; }

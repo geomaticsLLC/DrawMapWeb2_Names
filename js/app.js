@@ -9,9 +9,9 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=8';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=8';
-import { geodeticDistance } from './geo.js?v=8';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=9';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=9';
+import { geodeticDistance } from './geo.js?v=9';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -31,7 +31,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261222:11';
+const PUBLISHED = '20261222:17';
 const canvas = $('map');
 const ctx = canvas.getContext('2d');
 const ui = {
@@ -43,13 +43,13 @@ const ui = {
   tools: $('btnTools'), toolsMenu: $('toolsMenu'),
   pans: [...document.querySelectorAll('[data-pan]')],
   prompt: $('prompt'), start: $('startPanel'),
-  firstName: $('btnName'), least: $('btnLeast'), most: $('btnMost'), compare: $('btnCompare'),
+  firstName: $('btnName'), least: $('btnLeast'), most: $('btnMost'), moves: $('btnMoves'), top: $('btnTop'), compare: $('btnCompare'),
   status: $('statusText'), progress: $('progress'), coords: $('coordText'),
   rotate: $('btnRotate'), rotateDeg: $('rotateDeg'), rotateBox: $('rotateBox'),
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=8', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=9', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -381,7 +381,7 @@ function setZoom(z) {
   ui.zoomIn.disabled = !(loaded && zoomFactor < MAX_ZOOM);
   ui.zoomOut.disabled = !(loaded && zoomFactor > MIN_ZOOM);
   for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.bookmarks, ...ui.pans]) b.disabled = !loaded;
-  for (const b of [ui.firstName, ui.least, ui.most, ui.compare]) b.disabled = !loaded || nameLayer < 0;   // They need LAYERn_NAMES_FILE.
+  for (const b of [ui.firstName, ui.least, ui.most, ui.moves, ui.top, ui.compare]) b.disabled = !loaded || nameLayer < 0;   // They need LAYERn_NAMES_FILE.
   recordView();
   updateHistoryButtons();
   if (loaded) computeTransform(W, H);
@@ -389,11 +389,13 @@ function setZoom(z) {
   invalidate();
 }
 
-/** The scale box text, for example 1" = 50 ft: the map scale in ground feet to one inch of screen,
+/** The scale box text, for example 1" = 50 ft, or 1" = 2.5 mi above 5,280 ft: the ground distance to one inch of screen,
  *  measured like LABEL_SCALE, MIN_SCALE and MAX_SCALE. Needs mapScale for the current view. */
 function zoomText() {
   const fpi = currentFeetPerInch();
-  return isFinite(fpi) ? `1" = ${scaleFeetText(fpi)} ft` : '';
+  if (!isFinite(fpi)) return '';
+  if (fpi > 5280) return `1" = ${(fpi / 5280).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mi`;
+  return `1" = ${scaleFeetText(fpi)} ft`;
 }
 
 /** Feet rounded for the zoom box: 3 significant digits from 100 ft up, whole feet from 10, one decimal below. */
@@ -470,7 +472,7 @@ function legendOrder() {
 
 function symbolsForWorker() {
   // rank: the layer's place in LAYER_ORDER_BOTTOM_TO_TOP (0 is drawn first, at the bottom).
-  return cfg.layers.map((lc, k) => ({ featFill: namesOn && k === nameLayer ? nameFill : null, rank: currentDrawOrder().indexOf(k), sizePx: dotPixels(k), hlPx: highlightPixels(lc), hlOpacity: lc.highlightOpacity, classPx: lc.colorRanges.map((g) => (g.sizeMm > 0 ? Math.max(1, g.sizeMm * 96 * dpr / 25.4) : 0)), color: lc.color, fill: lc.fill, fillOpacity: lc.fillOpacity, hidden: !isLayerDrawn(k),
+  return cfg.layers.map((lc, k) => ({ featFill: (namesOn || topOn) && k === nameLayer ? nameFill : null, rank: currentDrawOrder().indexOf(k), sizePx: dotPixels(k), hlPx: highlightPixels(lc), hlOpacity: lc.highlightOpacity, classPx: lc.colorRanges.map((g) => (g.sizeMm > 0 ? Math.max(1, g.sizeMm * 96 * dpr / 25.4) : 0)), color: lc.color, fill: lc.fill, fillOpacity: lc.fillOpacity, hidden: !isLayerDrawn(k),
     label: lc.labelFields.length ? { scale: lc.labelScale, dpi: 96 * dpr, onLine: !!lc.labelOnLine, indexOnly: !!lc.labelIndexOnly } : null }));
 }
 
@@ -539,6 +541,7 @@ function paint() {
   drawNameStates();           // First Name: the states in the trend chart.
   drawZoomWindow();
   ctx.restore();
+  drawTopLabels();            // Top name by state: each state's name, upright.
   if (!dragging) scheduleSaveLastView();
   if (nameChartFollows) followMapCenter();   // First Name: the trend chart shows the state at the center.
   const R = furnitureRect();
@@ -880,7 +883,7 @@ function drawLegend(R) {
       fill: lc.fill ? cssColor(lc.fill, lc.fillOpacity) : null,
       h: Math.max(textH * LEGEND_ROW_SCALE, Math.min(size, 3 * textH)) + 1 * dpr,
     };
-    if (namesOn && k === nameLayer) {               // First Name: the name, then a line for each shade.
+    if ((namesOn || topOn) && k === nameLayer) {    // First Name: the name, then a line for each shade.  Top name by state: a line for each name.
       const list = [{ ...row, hasSymbol: false, h: textH * LEGEND_ROW_SCALE + 1 * dpr, canFold: isLayerVisible(k) }];
       if (!isLayerVisible(k) || isLegendLayerFolded(k)) return list;
       for (const nl of nameLegend) list.push({ ...row, first: false, label: nl.label, hasSymbol: !!nl.fill, fill: nl.fill });
@@ -1332,7 +1335,7 @@ canvas.addEventListener('pointermove', (e) => {
   }
   if (e.pointerType === 'mouse' && !dragging && !rotating) {   // MapTips: none on a phone or tablet (no mouse).
     if (tipRow >= 0 || legendRowAt(sp) >= 0 || onLegendTitle(sp)) hideMapTip();
-    else if (namesOn) updateNameTip(p);             // First Name: the state's figures instead.
+    else if (namesOn || topOn) updateNameTip(p);    // First Name: the state's figures instead.  Top name by state: its first names.
     else updateMapTip(p);
   }
   if (rotating) {
@@ -2372,7 +2375,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=8');
+    const m = await import('./testhooks.js?v=9');
     m.install({ openFolder, request, namesRequest, getState, setView, invalidate });
     return;
   }
@@ -2434,6 +2437,15 @@ const NAME_MAX_SERIES = 6;
 // The chart lines' colors, in this order: neighbors in the list can be told apart by color-blind readers too.
 const NAME_SERIES_COLORS = ['#257DE0', '#F47230', '#00B894', '#F2A600', '#EE7FAC', '#008A17'];
 const NAME_INK = 'rgb(25,25,25)';
+// Top name by state: a color for each of the names that are first in the most states, light enough for the name written on it; then gray, the others.
+const TOP_FILLS = ['#7CB1EC', '#F8AA83', '#66D4BF', '#F7CA66', '#F5B2CD', '#66B974', '#AF95DF', '#C2A68C', '#D0D0D0'];
+let topOn = false;                  // The map shows the top name of each state.
+let topYear = 0, topSex = NAME_GIRLS;
+let topTables = {};                 // Per sex, from namesworker.js: {names, top, color}, for every year.
+let topSpots = null;                // Per state on the map: where its name goes: {lon, lat, wide (degrees of longitude), area}.
+let topSeq = 0;                     // Raised with each change (and on closing), so an older answer is dropped.
+let topTip = { key: '', text: '' }; // The last box under the mouse.
+let topLabels = [];                 // The names written on the map at the last drawing: [{state, name}].
 
 let nameLayer = -1;                 // The layer with NAMES_FILE (and the file found), or -1.
 let nameIdx = null;                 // From namesworker.js: {firstYear, lastYear, states, numNames, ...}.
@@ -2460,7 +2472,7 @@ const namesPending = new Map();
 let namesNextId = 1;
 function namesRequest(type, payload) {
   if (!namesWorker) {
-    namesWorker = new Worker(new URL('./namesworker.js?v=8', import.meta.url), { type: 'module' });
+    namesWorker = new Worker(new URL('./namesworker.js?v=9', import.meta.url), { type: 'module' });
     namesWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'progress') { ui.progress.value = m.percent; return; }
@@ -2486,12 +2498,14 @@ function setupNames() {
   ui.firstName.title = why || 'Shade the states by how popular a first name is; point at a state for its figures, click it for its trend';
   ui.least.title = why || 'List the names and their number of babies, the fewest first';
   ui.most.title = why || 'List the names and their number of babies, the most first';
+  ui.moves.title = why || 'List the names that rose or fell the most from the first year to the last';
+  ui.top.title = why || "Color the states by their most popular girls' or boys' name, year by year";
   ui.compare.title = why || "Compare two girls' or two boys' names, year by year";
 }
 
 /** A new folder: First Name starts again (the names file is read again if it is another one). */
 function resetNames() {
-  if (toolWin && toolWin.button === ui.firstName) closeToolWin();
+  if (toolWin && (toolWin.button === ui.firstName || toolWin.button === ui.top)) closeToolWin();
   closeCompare();
   closeNameList();
   clearNames();
@@ -2499,6 +2513,8 @@ function resetNames() {
   nameReading = null;
   nameStateOf = [];
   nameLayer = -1;
+  topTables = {};
+  topSpots = null;
 }
 
 /** Read the names file and the layer's state field, at the first use.  False if it failed (the message was shown). */
@@ -2776,16 +2792,17 @@ function updateNameTip(p) {
   if (nameTipBusy) { nameTipNext = p; return; }
   nameTipBusy = true;
   const key = mapTipViewKey(), gen = mapTipGen;
-  nameFeatureAt(p).then((f) => {
-    if (!namesOn || gen !== mapTipGen || key !== mapTipViewKey() || dragging || rotating) return;
+  nameFeatureAt(p).then(async (f) => {
+    const text = f < 0 ? '' : topOn ? await topTipText(nameStateOf[f]) : namesOn ? nameTipText(nameStateOf[f]) : '';
+    if (!(namesOn || topOn) || gen !== mapTipGen || key !== mapTipViewKey() || dragging || rotating) return;
     if (f < 0) { if (mapTip) { mapTip = null; invalidate(); } return; }
-    const s = fromFrame(p), text = nameTipText(nameStateOf[f]);
+    const s = fromFrame(p);
     if (mapTip && mapTip.text === text && mapTip.x === s.x && mapTip.y === s.y) return;
     mapTip = { text, x: s.x, y: s.y, key, lift: 12 * dpr, back: 'rgba(255,255,255,0.92)' };
     invalidate();
   }).catch(() => {}).finally(() => {
     nameTipBusy = false;
-    if (nameTipNext) { const q = nameTipNext; nameTipNext = null; if (namesOn) updateNameTip(q); }
+    if (nameTipNext) { const q = nameTipNext; nameTipNext = null; if (namesOn || topOn) updateNameTip(q); }
   });
 }
 
@@ -3195,9 +3212,14 @@ new ResizeObserver(() => drawNameChart()).observe($('fnChartCanvas'));
 //   chart, through the First Name window.  Choosing the same button again, Cancel or Esc closes the
 //   list; First Name stays as it is.  Only the rows in sight are in the page: a list can have
 //   tens of thousands.
+//
+//   Rising / Falling is the same list of the names that went up, or down, the most from the first of the years to the last:
+//   each name's babies in the two years, and the change in babies per 10,000 of that sex, by which the list is sorted (big and
+//   small states, and years with more or fewer births, compare fairly).  <5: too few to be in the file, counted as none.
 const LIST_ROW_PX = 21;
-let nameListMost = false;           // The open list shows the most popular first.
-let nameListRows = [];              // [{name, count}], in the order shown.
+let nameListMost = false;           // The open list shows the most popular first (Rising / Falling: the names that rose).
+let nameListMoves = false;          // The open list is Rising / Falling.
+let nameListRows = [];              // [{name, count}], in the order shown; Rising / Falling: {name, from, to, change}.
 let nameListSort = 0;               // 0 = by count, 2 = by count the other way round, 1 = by name A-Z, -1 = Z-A.
 let nameListAt = -1;                // The row chosen, or -1.
 let nameListSeq = 0;                // Raised with each filling (and on closing), so an older answer is dropped.
@@ -3210,17 +3232,19 @@ function currentNameYears() {
   return [nameLastFrom, nameLastTo].map((y) => Math.max(nameIdx.firstYear, Math.min(nameIdx.lastYear, y)));
 }
 
-async function showNameList(most) {
+async function showNameList(most, moves = false) {
   if (!data || nameLayer < 0) return;
   if (nameListOpen()) {
-    if (nameListMost === most) { closeNameList(); return; }  // The same button again closes the list.
+    if (nameListMoves === moves && (moves || nameListMost === most)) { closeNameList(); return; }  // The same button again closes the list.
     nameListMost = most;
+    nameListMoves = moves;
     nameListSort = 0;
     showNameListTitle();
     await updateNameList();
     return;
   }
   nameListMost = most;
+  nameListMoves = moves;
   nameListSort = 0;
   showNameListTitle();
   nameListRows = [];
@@ -3233,6 +3257,7 @@ async function showNameList(most) {
   $('nlTo').value = nameLastTo;
   $('nlInfo').textContent = 'Reading the names file...';
   panel.hidden = false;
+  showListButtons();
   if (!panelPos.nlPanel) {                                   // The first time: beside the buttons.
     const r = $('nameButtons').getBoundingClientRect();
     panelPos.nlPanel = { x: r.right + 8, y: r.top };
@@ -3252,16 +3277,36 @@ async function showNameList(most) {
 }
 
 function showNameListTitle() {
-  $('nlTitle').textContent = nameListMost ? 'Most popular names' : 'Least popular names';
-  ui.least.setAttribute('aria-pressed', String(!nameListMost));
-  ui.most.setAttribute('aria-pressed', String(nameListMost));
+  $('nlTitle').textContent = nameListMoves ? (nameListMost ? 'Rising names' : 'Falling names') : nameListMost ? 'Most popular names' : 'Least popular names';
+  showListButtons();
+  $('nlPanel').classList.toggle('moves', nameListMoves);
+  $('nlDirs').hidden = $('nlYear0').hidden = $('nlYear1').hidden = !nameListMoves;
+  $(nameListMost ? 'nlRising' : 'nlFalling').checked = true;
+  $('nlByCount').title = nameListMoves ? 'Sort by the change in babies per 10,000 of that sex; again to reverse' : 'Sort by the number of babies; again to reverse';
   showNameListSort();
+}
+
+/** The button of the open list is down. */
+function showListButtons() {
+  const open = nameListOpen();
+  ui.least.setAttribute('aria-pressed', String(open && !nameListMoves && !nameListMost));
+  ui.most.setAttribute('aria-pressed', String(open && !nameListMoves && nameListMost));
+  ui.moves.setAttribute('aria-pressed', String(open && nameListMoves));
+}
+
+/** Rising or Falling was chosen. */
+function chooseMoves(rising) {
+  nameListMost = rising;
+  nameListSort = 0;
+  showNameListTitle();
+  return updateNameList();
 }
 
 /** The arrow is on the button the list is sorted by: up = A-Z or the fewest first, down = Z-A or the most first. */
 function showNameListSort() {
   $('nlByName').textContent = 'Name' + (nameListSort === 1 ? ' ▲' : nameListSort === -1 ? ' ▼' : '');
-  $('nlByCount').textContent = 'Count' + (Math.abs(nameListSort) === 1 ? '' : nameListMostFirst() ? ' ▼' : ' ▲');
+  const biggestFirst = nameListMoves ? nameListSort === 0 : nameListMostFirst();
+  $('nlByCount').textContent = (nameListMoves ? 'Change' : 'Count') + (Math.abs(nameListSort) === 1 ? '' : biggestFirst ? ' ▼' : ' ▲');
 }
 
 /** By count: the most first? */
@@ -3278,8 +3323,7 @@ function closeNameList() {
   if (!nameListOpen()) return false;
   nameListSeq++;
   $('nlPanel').hidden = true;
-  ui.least.setAttribute('aria-pressed', 'false');
-  ui.most.setAttribute('aria-pressed', 'false');
+  showListButtons();
   canvas.focus();
   return true;
 }
@@ -3289,6 +3333,7 @@ async function updateNameList() {
   const place = $('nlPlace');
   if (!nameListOpen() || !nameIdx || place.disabled) return;
   const [y0, y1] = currentNameYears(), seq = ++nameListSeq;
+  if (nameListMoves) { await updateMoves(place.selectedIndex - 1, y0, y1, seq); return; }
   const r = await namesRequest('totals', { state: place.selectedIndex - 1, sex: $('nlGirls').checked ? NAME_GIRLS : NAME_BOYS, y0, y1, most: nameListMostFirst(), sort: nameListSort === 2 ? 0 : nameListSort });
   if (seq !== nameListSeq) return;
   nameListRows = r.names.map((name, i) => ({ name, count: r.counts[i] }));
@@ -3296,6 +3341,27 @@ async function updateNameList() {
   $('nlList').scrollTop = 0;
   drawNameList();
   $('nlInfo').textContent = `${y0 === y1 ? y0 : `${y0} to ${y1}`}: ${nameNum(nameListRows.length, 0)} names`;
+}
+
+/** Fill the Rising / Falling list. */
+async function updateMoves(state, y0, y1, seq) {
+  const sex = $('nlGirls').checked ? NAME_GIRLS : NAME_BOYS;
+  const r = y0 < y1 ? await namesRequest('moves', { state, sex, y0, y1, rising: nameListMost, sort: nameListSort }) : { names: [] };
+  if (seq !== nameListSeq) return;
+  nameListRows = r.names.map((name, i) => ({ name, from: r.from[i], to: r.to[i], change: r.changes[i] }));
+  nameListAt = -1;
+  $('nlList').scrollTop = 0;
+  $('nlYear0').textContent = y0;
+  $('nlYear1').textContent = y1;
+  drawNameList();
+  $('nlInfo').textContent = y0 < y1 ? `${nameNum(nameListRows.length, 0)} names ${nameListMost ? 'rose' : 'fell'}, per 10,000 ${sex === NAME_GIRLS ? 'girls' : 'boys'}` : 'Choose two different years.';
+}
+
+/** The figures of a row of the list, from left to right. */
+function listFigures(r) {
+  if (r.change === undefined) return [nameNum(r.count, 0)];
+  const few = (n) => (n > 0 ? nameNum(n, 0) : '<5');
+  return [few(r.from), few(r.to), (r.change < 0 ? '−' : '+') + nameShareText(Math.abs(r.change))];
 }
 
 /** Put the rows in sight in the page. */
@@ -3316,7 +3382,7 @@ function drawNameList() {
     row.setAttribute('aria-posinset', i + 1);
     row.setAttribute('aria-setsize', nameListRows.length);
     row.append(Object.assign(document.createElement('span'), { textContent: nameListRows[i].name }),
-      Object.assign(document.createElement('span'), { textContent: nameNum(nameListRows[i].count, 0) }));
+      ...listFigures(nameListRows[i]).map((t) => Object.assign(document.createElement('span'), { textContent: t })));
     out.push(row);
   }
   rows.replaceChildren(...out);
@@ -3371,8 +3437,10 @@ function nameListKey(e) {
 
 ui.least.onclick = () => showNameList(false);
 ui.most.onclick = () => showNameList(true);
+$('nlRising').onchange = $('nlFalling').onchange = () => chooseMoves($('nlRising').checked);
 $('nlPlace').onchange = updateNameList;
 $('nlGirls').onchange = $('nlBoys').onchange = updateNameList;
+ui.moves.onclick = () => showNameList(true, true);
 $('nlByName').onclick = () => sortNameList(nameListSort === 1 ? -1 : 1);
 $('nlByCount').onclick = () => sortNameList(nameListSort === 0 ? 2 : 0);
 $('nlCancel').onclick = $('nlClose').onclick = closeNameList;
@@ -3498,11 +3566,213 @@ for (const type of ['pointermove', 'pointerdown']) $('cpCanvas').addEventListene
 $('cpCanvas').addEventListener('pointerleave', () => { if (compareView.hover >= 0) { compareView.hover = -1; drawNameChart(compareView); } });
 new ResizeObserver(() => drawNameChart(compareView)).observe($('cpCanvas'));
 
+// ======================================================================================
+// Top name by state (as MainForm.NamesTop.vb in DrawMapPC_Names2): the map shows each state's most popular girls' or boys'
+// name in one year.
+//   The slider picks the year, so names can be seen spreading over the country.  The names that are first in the most
+//   states have a color each (up to eight), which a name keeps from year to year; the others are gray.  The name is written
+//   on every state it fits in, so zooming in shows more of them.  The box of a state has its first five names with their
+//   babies.  The names of a tie are in A-Z order, and the map shows the first.  First Name, or another tool, ends it (and
+//   the other way round), as they all color the map.
+const TOP_BOX_NAMES = 5;
+
+function topPlace(state) { return (topYear - nameIdx.firstYear) * nameIdx.states.length + state; }
+function topSexWord() { return topSex === NAME_GIRLS ? "girls'" : "boys'"; }
+
+/** The names of the file were read, or the sex or the year changed: color the map. */
+async function showTopNames() {
+  const seq = ++topSeq, sex = $('tnGirls').checked ? NAME_GIRLS : NAME_BOYS, year = Number($('tnYear').value);
+  if (!topTables[sex]) {
+    const t = await namesRequest('tops', { sex });
+    if (seq !== topSeq) return;
+    topTables[sex] = t;
+  }
+  if (!topSpots) {
+    const spots = await findTopSpots();
+    if (seq !== topSeq) return;
+    topSpots = spots;
+  }
+  topSex = sex;
+  topYear = year;
+  const t = topTables[sex], first = topPlace(0);
+  nameFill = nameStateOf.map((s) => (s < 0 || t.color[first + s] < 0 ? null : TOP_FILLS[t.color[first + s]]));
+  const wins = new Map();                                    // Name -> {color, states}, of all the states in the file.
+  for (let s = 0; s < nameIdx.states.length; s++) {
+    const n = t.top[first + s];
+    if (n < 0) continue;
+    if (!wins.has(n)) wins.set(n, { name: t.names[n], color: t.color[first + s], states: 0 });
+    wins.get(n).states++;
+  }
+  const rows = [...wins.values()].sort((a, b) => b.states - a.states || (a.name.toUpperCase() < b.name.toUpperCase() ? -1 : 1));
+  const others = rows.filter((r) => r.color === TOP_FILLS.length - 1);
+  nameLegend = [{ label: `Top ${topSexWord()} name, ${year}`, fill: null }, { label: 'Number of states', fill: null },
+    ...rows.filter((r) => !others.includes(r)).map((r) => ({ label: `${r.name} (${r.states})`, fill: TOP_FILLS[r.color] }))];
+  if (others.length) nameLegend.push({ label: `Other names (${others.reduce((n, r) => n + r.states, 0)})`, fill: TOP_FILLS[TOP_FILLS.length - 1] });
+  $('tnYearText').textContent = year;
+  $('tnInfo').textContent = !rows.length ? `No names in ${year}.`
+    : `${rows[0].name} is first in ${rows[0].states} of ${rows.reduce((n, r) => n + r.states, 0)} states.  ${rows.length === 1 ? 'No other name is first.' : `${rows.length} names are first somewhere.`}`;
+  nameVersion++;
+  if (!topOn) {
+    topOn = true;
+    if (!isLayerVisible(nameLayer)) toggleLayer(nameLayer);
+  }
+  hideMapTip();
+  invalidate();
+}
+
+/** The window closed: the map gets its own colors back. */
+function clearTopNames() {
+  topSeq++;
+  if (!topOn) return;
+  topOn = false;
+  nameFill = null;
+  nameLegend = [];
+  topLabels = [];
+  nameVersion++;
+  hideMapTip();
+  showPrompt('');
+  invalidate();
+}
+
+/** The best place for a name on each state of the map: in its largest part, where it is wide and not too low. */
+async function findTopSpots() {
+  const states = [...new Set(nameStateOf.filter((s) => s >= 0))], spots = [];
+  await Promise.all(states.map(async (state) => {
+    const features = nameStateOf.map((s, i) => (s === state ? i : -1)).filter((i) => i >= 0);
+    const { parts } = await request('featureParts', { k: nameLayer, features });
+    let big = null, bigArea = 0;
+    for (const p of parts) {
+      let a = 0;
+      for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) a += (p[j] - p[i]) * (p[j + 1] + p[i + 1]) / 2;
+      if (Math.abs(a) > bigArea) { big = p; bigArea = Math.abs(a); }
+    }
+    if (big) spots[state] = { ...labelSpot(big), area: bigArea };
+  }));
+  return spots;
+}
+
+function labelSpot(part) {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 1; i < part.length; i += 2) { lo = Math.min(lo, part[i]); hi = Math.max(hi, part[i]); }
+  // Where a line at v crosses the outline: along = 0 a line of latitude (gives longitudes), 1 a line of longitude.
+  const crossings = (v, along) => {
+    const out = [];
+    for (let i = 0, j = part.length - 2; i < part.length; j = i, i += 2) {
+      const a = part[j + 1 - along], b = part[i + 1 - along];
+      if ((a > v) !== (b > v)) out.push(part[j + along] + (v - a) / (b - a) * (part[i + along] - part[j + along]));
+    }
+    return out.sort((a, b) => a - b);
+  };
+  const LINES = 24, k = Math.cos((lo + hi) / 2 * Math.PI / 180);
+  let best = null, bestScore = -1;
+  for (let n = 0; n < LINES; n++) {
+    const lat = lo + (n + 0.5) * (hi - lo) / LINES, xs = crossings(lat, 0);
+    let lon = 0, wide = 0;
+    for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] > wide) { wide = xs[i + 1] - xs[i]; lon = (xs[i] + xs[i + 1]) / 2; }
+    if (!(wide > 0)) continue;
+    const ys = crossings(lon, 1);
+    let room = 0;
+    for (let i = 0; i + 1 < ys.length; i += 2) if (ys[i] <= lat && lat <= ys[i + 1]) room = Math.min(lat - ys[i], ys[i + 1] - lat);
+    const score = Math.min(wide * k / 2, 3 * room);          // A name is a few times as wide as it is high.
+    if (score > bestScore) { bestScore = score; best = { lon, lat, wide }; }
+  }
+  return best || { lon: part[0], lat: part[1], wide: 0 };
+}
+
+/** The names on the states: the big states first, and no name over another.  A name that is much wider than its state is left out. */
+function drawTopLabels() {
+  topLabels = [];
+  if (!topOn || !topSpots || !isLayerDrawn(nameLayer)) return;
+  const t = topTables[topSex], first = topPlace(0), taken = [];
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  const states = topSpots.map((_, s) => s).filter((s) => topSpots[s] && t.top[first + s] >= 0).sort((a, b) => topSpots[b].area - topSpots[a].area);
+  for (const s of states) {
+    const spot = topSpots[s], name = t.names[t.top[first + s]];
+    const at = toScreen(spot.lon, spot.lat), room = Math.abs(toScreen(spot.lon + spot.wide, spot.lat).x - at.x);
+    const p = fromFrame({ x: at.x + dragOffset.x, y: at.y + dragOffset.y });
+    if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) continue;
+    let w = 0, h = 0;
+    for (const [scale, over] of [[1, 1.05], [0.8, 1.5]]) {
+      ctx.font = uiFont(scale, true);
+      w = ctx.measureText(name).width;
+      h = 15 * dpr * scale;
+      if (w <= room * over) break;
+      w = 0;
+    }
+    if (!w) continue;
+    const box = { l: p.x - w / 2, r: p.x + w / 2, t: p.y - h / 2, b: p.y + h / 2 };
+    if (taken.some((o) => box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t)) continue;
+    taken.push(box);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 3 * dpr;
+    ctx.strokeText(name, p.x, p.y);
+    ctx.fillStyle = NAME_INK;
+    ctx.fillText(name, p.x, p.y);
+    topLabels.push({ state: nameIdx.states[s], name });
+  }
+  ctx.restore();
+}
+
+/** The box of a state: its first names in that year. */
+async function topTipText(state) {
+  if (state < 0 || topTables[topSex].top[topPlace(state)] < 0) return 'No name data here';
+  const key = `${topSex},${topYear},${state}`, title = `${nameIdx.states[state]}: top ${topSexWord()} names, ${topYear}`;
+  if (topTip.key !== key) {
+    const list = (await namesRequest('leaders', { state, sex: topSex, year: topYear, most: TOP_BOX_NAMES })).leaders;
+    topTip = { key, text: [title, ...list.map((r) => `${r.rank}. ${r.name} (${nameNum(r.count, 0)})`)].join('\n') };
+  }
+  return topTip.text;
+}
+
+/** The names were read: give the slider the file's years, and start with the last year of the other windows. */
+function startTopNames() {
+  const n = $('tnYear');
+  n.min = nameIdx.firstYear;
+  n.max = nameIdx.lastYear;
+  n.value = topYear || currentNameYears()[1];
+  n.disabled = false;
+  return showTopNames();
+}
+
+async function toggleTopNames() {
+  if (!data || nameLayer < 0) return;
+  if (toolWin && toolWin.button === ui.top) { closeToolWin(); return; }      // The same button again closes it.
+  endOtherTools(ui.top);
+  const panel = $('tnPanel');
+  $(nameSex === NAME_GIRLS ? 'tnGirls' : 'tnBoys').checked = true;
+  $('tnYear').disabled = true;
+  $('tnYearText').textContent = '';
+  $('tnInfo').textContent = 'Reading the names file...';
+  panel.hidden = false;
+  placePanel(panel);
+  openToolWin(panel, ui.top, () => {
+    panel.hidden = true;
+    clearTopNames();
+    canvas.focus();
+  });
+  if (!(await readNames())) { if (toolWin && toolWin.el === panel) closeToolWin(); return; }
+  if (!toolWin || toolWin.el !== panel) return;              // Closed meanwhile.
+  await startTopNames();
+  if (!topOn) return;
+  $('tnYear').focus();                                       // The arrow keys step the years.
+  showPrompt('Top name by state: move the slider to change the year; point at a state for its first five names.  Esc ends it.');
+}
+
+ui.top.onclick = toggleTopNames;
+$('tnClose').onclick = closeToolWin;
+$('tnPanel').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); closeToolWin(); } });
+$('tnYear').oninput = showTopNames;
+$('tnGirls').onchange = $('tnBoys').onchange = () => { if (!$('tnYear').disabled) showTopNames(); };
+$('tnCancel').onclick = closeToolWin;
+
 // ---- For the test page (testhooks.js) ----
 function getState() {
   return { cfg, data, zoomFactor, centerLon, centerLat, W, H, dpr, mapImageView, renderBusy, symbols: cfg ? symbolsForWorker() : null,
     toScreen: (lon, lat) => toScreen(lon, lat),
-    names: { on: namesOn, title: nameTitle, sex: nameSex, years: [nameYear0, nameYear1], chart: nameChart.map((s) => nameStateText(s.state)), keyCounts: nameChart.map((s) => nameKeyCount(s)), compare: compareView.series.map((s) => ({ title: s.title, state: nameStateText(s.state), key: nameKeyCount(s, compareView) })), follows: nameChartFollows, list: nameListRows, idx: nameIdx } };
+    names: { on: namesOn, title: nameTitle, sex: nameSex, years: [nameYear0, nameYear1], chart: nameChart.map((s) => nameStateText(s.state)), keyCounts: nameChart.map((s) => nameKeyCount(s)), compare: compareView.series.map((s) => ({ title: s.title, state: nameStateText(s.state), key: nameKeyCount(s, compareView) })), follows: nameChartFollows, list: nameListRows, idx: nameIdx, top: { on: topOn, year: topYear, sex: topSex, legend: nameLegend, labels: topLabels, spots: topSpots, fill: nameFill, tip: mapTip && mapTip.text } } };
 }
 function setView(z, lon, lat) {
   if (lon !== undefined) { centerLon = lon; centerLat = lat; }

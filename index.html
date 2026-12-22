@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="published" content="20261222:11">
+  <meta name="published" content="20261222:17">
   <title>DrawMap Names2</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/app.css?v=8">
+  <link rel="stylesheet" href="css/app.css?v=9">
 </head>
 <body>
   <div id="toolbar" role="toolbar" aria-label="Map tools">
@@ -58,8 +58,10 @@
       <button type="button" id="btnLeast" aria-pressed="false" disabled>Least popular</button>
       <button type="button" id="btnMost" aria-pressed="false" disabled>Most popular</button>
       <button type="button" id="btnCompare" aria-pressed="false" disabled>Compare names</button>
+      <button type="button" id="btnMoves" aria-pressed="false" disabled>Rising / Falling</button>
+      <button type="button" id="btnTop" aria-pressed="false" disabled>Top name by state</button>
     </div>
-    <div id="zoomLabel" aria-live="polite" title="Map scale: ground feet to one inch of screen"></div>
+    <div id="zoomLabel" aria-live="polite" title="Map scale: the ground distance to one inch of screen"></div>
     <!-- Rotate (below the north arrow): a drag turns the map; the box shows (and takes) the degrees. -->
     <div id="rotateBox" hidden>
       <button type="button" id="btnRotate" aria-pressed="false" title="Rotate: drag on the map to turn it; click the North arrow to put north back up">Rotate</button>
@@ -96,8 +98,9 @@
       <div class="mkHead"><span id="nlTitle">Most popular names</span><button type="button" id="nlClose" title="Cancel: close the list">&#10005;</button></div>
       <div class="nlChoices"><select id="nlPlace" aria-label="State" disabled></select><label><input type="radio" name="nlSex" id="nlGirls" checked> Girls</label><label><input type="radio" name="nlSex" id="nlBoys"> Boys</label></div>
       <div class="nlChoices"><label for="nlFrom">Years</label><input id="nlFrom" type="number" step="1" aria-label="First year" disabled><span>to</span><input id="nlTo" type="number" step="1" aria-label="Last year" disabled></div>
+      <div id="nlDirs" class="nlChoices" hidden><label><input type="radio" name="nlDir" id="nlRising" checked> Rising</label><label><input type="radio" name="nlDir" id="nlFalling"> Falling</label></div>
       <div id="nlInfo" aria-live="polite"></div>
-      <div class="nlSorts"><button type="button" id="nlByName" title="Sort by name, A to Z; click again for Z to A">Name</button><button type="button" id="nlByCount" title="Sort by the number of babies; click again to reverse">Count</button></div>
+      <div class="nlSorts"><button type="button" id="nlByName" title="Sort by name, A to Z; click again for Z to A">Name</button><span id="nlYear0" hidden></span><span id="nlYear1" hidden></span><button type="button" id="nlByCount" title="Sort by the number of babies; click again to reverse">Count</button></div>
       <div id="nlList" role="listbox" tabindex="0" aria-label="Names and their number of babies"><div id="nlRows" role="presentation"></div></div>
       <div id="nlNote">Click a name for its trend chart.</div>
       <div class="mkButtons"><button type="button" id="nlCancel">Cancel</button></div>
@@ -111,6 +114,14 @@
       <div id="cpInfo" aria-live="polite"></div>
       <canvas id="cpCanvas"></canvas>
       <div class="mkButtons"><button type="button" id="cpGo" disabled>Compare</button><button type="button" id="cpCancel">Cancel</button></div>
+    </div>
+    <!-- Top name by state: each state's most popular name in the year of the slider, on the map. -->
+    <div id="tnPanel" class="toolPanel" hidden>
+      <div class="mkHead"><span>Top name by state</span><button type="button" id="tnClose" title="Cancel: end Top name by state">&#10005;</button></div>
+      <div class="cpRow"><label><input type="radio" name="tnSex" id="tnGirls" checked> Girls</label><label><input type="radio" name="tnSex" id="tnBoys"> Boys</label><label for="tnYear" class="cpYears">Year</label><b id="tnYearText"></b></div>
+      <input id="tnYear" type="range" step="1" title="Drag, or press the arrow keys, to change the year" disabled>
+      <div id="tnInfo" aria-live="polite"></div>
+      <div class="mkButtons"><button type="button" id="tnCancel">Cancel</button></div>
     </div>
     <!-- First Name's trend chart: the state at the center of the map, or the states clicked. -->
     <div id="fnChartPanel" class="toolPanel" hidden>
@@ -183,6 +194,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=8"></script>
+  <script type="module" src="js/app.js?v=9"></script>
 </body>
 </html>
