@@ -1,0 +1,167 @@
+[
+    {
+        "name":  "cb_2025_us_county_500k.colors",
+        "kind":  "file",
+        "size":  17297
+    },
+    {
+        "name":  "cb_2025_us_county_500k.dbf",
+        "kind":  "file",
+        "size":  715097
+    },
+    {
+        "name":  "cb_2025_us_county_500k.prj",
+        "kind":  "file",
+        "size":  165
+    },
+    {
+        "name":  "cb_2025_us_county_500k.shp",
+        "kind":  "file",
+        "size":  16737584
+    },
+    {
+        "name":  "cb_2025_us_county_500k.shx",
+        "kind":  "file",
+        "size":  25980
+    },
+    {
+        "name":  "cb_2025_us_state_500k.colors",
+        "kind":  "file",
+        "size":  480
+    },
+    {
+        "name":  "cb_2025_us_state_500k.dbf",
+        "kind":  "file",
+        "size":  1418
+    },
+    {
+        "name":  "cb_2025_us_state_500k.prj",
+        "kind":  "file",
+        "size":  165
+    },
+    {
+        "name":  "cb_2025_us_state_500k.shp",
+        "kind":  "file",
+        "size":  4580792
+    },
+    {
+        "name":  "cb_2025_us_state_500k.shx",
+        "kind":  "file",
+        "size":  548
+    },
+    {
+        "name":  "COMBINED-Sorted.txt.gz",
+        "kind":  "file",
+        "size":  27582416
+    },
+    {
+        "name":  "DrawMap_Names2.txt",
+        "kind":  "file",
+        "size":  5153
+    },
+    {
+        "name":  "US_Lakes.colors",
+        "kind":  "file",
+        "size":  27240
+    },
+    {
+        "name":  "US_Lakes.dbf",
+        "kind":  "file",
+        "size":  1032666
+    },
+    {
+        "name":  "US_Lakes.prj",
+        "kind":  "file",
+        "size":  167
+    },
+    {
+        "name":  "US_Lakes.shp",
+        "kind":  "file",
+        "size":  21219024
+    },
+    {
+        "name":  "US_Lakes.shx",
+        "kind":  "file",
+        "size":  108788
+    },
+    {
+        "name":  "US_Major_Roads_Web.colors",
+        "kind":  "file",
+        "size":  275180
+    },
+    {
+        "name":  "US_Major_Roads_Web.cpg",
+        "kind":  "file",
+        "size":  5
+    },
+    {
+        "name":  "US_Major_Roads_Web.dbf",
+        "kind":  "file",
+        "size":  9904114
+    },
+    {
+        "name":  "US_Major_Roads_Web.prj",
+        "kind":  "file",
+        "size":  147
+    },
+    {
+        "name":  "US_Major_Roads_Web.shp",
+        "kind":  "file",
+        "size":  40062044
+    },
+    {
+        "name":  "US_Major_Roads_Web.shx",
+        "kind":  "file",
+        "size":  1100532
+    },
+    {
+        "name":  "US_Rivers.colors",
+        "kind":  "file",
+        "size":  12362
+    },
+    {
+        "name":  "US_Rivers.dbf",
+        "kind":  "file",
+        "size":  553244
+    },
+    {
+        "name":  "US_Rivers.prj",
+        "kind":  "file",
+        "size":  167
+    },
+    {
+        "name":  "US_Rivers.shp",
+        "kind":  "file",
+        "size":  12604028
+    },
+    {
+        "name":  "US_Rivers.shx",
+        "kind":  "file",
+        "size":  49260
+    },
+    {
+        "name":  "US_Small_Streams_Web.colors",
+        "kind":  "file",
+        "size":  238554
+    },
+    {
+        "name":  "US_Small_Streams_Web.dbf",
+        "kind":  "file",
+        "size":  10732514
+    },
+    {
+        "name":  "US_Small_Streams_Web.prj",
+        "kind":  "file",
+        "size":  167
+    },
+    {
+        "name":  "US_Small_Streams_Web.shp",
+        "kind":  "file",
+        "size":  71953444
+    },
+    {
+        "name":  "US_Small_Streams_Web.shx",
+        "kind":  "file",
+        "size":  954084
+    }
+]

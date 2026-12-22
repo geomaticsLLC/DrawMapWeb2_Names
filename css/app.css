@@ -1,0 +1,252 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  font: 12px "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: #000;
+  background: #f0f0f0;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Toolbar */
+#toolbar {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid #d0d0d0;
+  background: #f5f5f5;
+  flex: none;
+}
+#toolbar .tbrow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px;
+  flex-wrap: wrap;           /* A narrow window wraps a row instead of scrolling it. */
+  white-space: nowrap;
+  min-height: 24px;
+}
+#toolbar .tbrow + .tbrow { border-top: 1px solid #e2e2e2; }
+#toolbar button {
+  font: inherit;
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+#toolbar button:hover:not(:disabled) { background: #e3eefa; border-color: #a7c4e6; }
+#toolbar button:disabled { color: #a0a0a0; cursor: default; }
+#toolbar button.toggle[aria-pressed="true"] { background: #cce4f7; border-color: #3b84d6; }
+#toolbar button.id { font-weight: bold; }
+#toolbar .sep { width: 1px; height: 18px; background: #c8c8c8; margin: 0 3px; }
+#toolbar .spring { flex: 1; }
+#toolbar .tbrow[hidden], #toolbar button[hidden], #toolbar .sep[hidden] { display: none; }
+/* Tools drop-down list, and the Bookmarks list it opens (shown under the Tools button). */
+.menuWrap { position: relative; display: inline-block; }
+.dropMenu {
+  position: absolute; top: 100%; left: 0; z-index: 60;   /* Above the tool windows (50). */
+  min-width: 220px; max-height: 60vh; overflow-y: auto;
+  background: #fff; border: 1px solid #a0a0a0; box-shadow: 2px 3px 8px rgba(0,0,0,0.25);
+  padding: 3px 0;
+}
+.dropMenu[hidden] { display: none; }
+#toolsMenu { min-width: 190px; }
+#toolbar #toolsMenu button.menuItem {
+  display: block; width: 100%; text-align: left; border-radius: 0; padding: 5px 12px 5px 26px; position: relative; font-weight: normal;
+}
+#toolbar #toolsMenu button.menuItem[hidden] { display: none; }
+#toolsMenu hr.menuSep { border: 0; border-top: 1px solid #c8c8c8; margin: 3px 6px; }
+/* A tool that is on (Route, Distance) has a check mark. */
+#toolbar #toolsMenu button.menuItem[aria-pressed="true"] { background: #cce4f7; }
+#toolbar #toolsMenu button.menuItem[aria-pressed="true"]::before { content: "\2713"; position: absolute; left: 9px; }
+#bmName { font: inherit; width: min(300px, 70vw); box-sizing: border-box; padding: 3px 5px; }
+
+/* Map */
+#mapArea {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #fff;
+}
+#map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+  touch-action: none;
+}
+/* Zoom scale: a box at the lower right corner of the map, always visible. */
+#zoomLabel {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  background: rgba(255, 255, 255, 0.784);   /* As the LEGEND box: white at alpha 200 of 255, thin gray border. */
+  border: 1px solid rgba(0, 0, 0, 0.353);
+  padding: 2px 8px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#zoomLabel:empty { display: none; }
+#map.cross { cursor: crosshair; }
+#map.move { cursor: move; }
+#map.grab { cursor: grab; }
+#map.grab.move { cursor: grabbing; }
+#map.legendRow, #map.legendRow.cross, #map.legendRow.grab { cursor: pointer; }   /* Over a legend row: a click turns the layer off or on. */
+#prompt {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ffffe0;
+  border: 1px solid #000;
+  padding: 4px 6px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* Start panel */
+#startPanel {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 40px 48px;
+  background: #fff;
+  font-size: 14px;
+  line-height: 1.45;
+}
+#startPanel h1 { font-size: 26px; font-weight: 600; margin: 0 0 12px; }
+#startPanel p { max-width: 640px; margin: 0 0 12px; }
+#startPanel .note { color: #555; font-size: 13px; }
+button.big { font: inherit; font-size: 15px; padding: 8px 18px; cursor: pointer; }
+
+/* Status bar */
+#statusbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 6px;
+  border-top: 1px solid #d0d0d0;
+  background: #f0f0f0;
+  flex: none;
+  white-space: nowrap;
+}
+#statusText { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+#progress { width: 200px; height: 14px; }
+#coordText { width: 260px; text-align: right; }
+
+/* Dialogs */
+dialog {
+  border: 1px solid #888;
+  padding: 0;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+  font: inherit;
+}
+dialog form { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+dialog h2 { font-size: 14px; font-weight: 600; margin: 0; }
+dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; }
+dialog .buttons button { font: inherit; min-width: 75px; padding: 3px 10px; }
+dialog .buttons button.left { margin-right: auto; }
+/* The ID record: a window that stays open beside the map (top right), not in front of it. */
+dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bottom: auto; margin: 0; z-index: 45; max-width: calc(100vw - 24px); }
+#recordDlg { width: min(560px, 95vw); }
+#recordInfo { white-space: pre-line; }
+.tableWrap { max-height: 60vh; overflow: auto; border: 1px solid #ccc; }
+#recordTable { border-collapse: collapse; width: 100%; }
+#recordTable th, #recordTable td { border: 1px solid #ddd; padding: 2px 6px; text-align: left; vertical-align: top; }
+#recordTable th { background: #f3f3f3; position: sticky; top: 0; }
+#recordTable td:first-child { white-space: nowrap; width: 160px; }
+#msgDlg { max-width: min(700px, 95vw); }
+#msgText { white-space: pre-wrap; font: inherit; margin: 0; }
+#cfgSelect { font: inherit; min-width: 320px; }
+/* Toolbar: a small blank spacer (a dummy button) after the pan buttons. */
+#toolbar button.spacer { visibility: hidden; width: 8px; min-width: 8px; padding: 0; }
+
+/* The tool windows (Shortcuts, Bookmarks, First Name, its chart, Least and Most popular). */
+.toolPanel { position: fixed; left: 0; top: 0; width: 300px; max-width: calc(100% - 16px); background: #fff; border: 1px solid #888; box-shadow: 0 4px 16px rgba(0,0,0,0.25); display: flex; flex-direction: column; z-index: 50; }
+.toolPanel[hidden] { display: none; }
+.toolPanel .mkHead { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 4px 10px; background: #f0f0f0; border-bottom: 1px solid #ccc; font-weight: 600; cursor: move; touch-action: none; user-select: none; }
+.toolPanel .mkHead button { border: 0; background: none; font: inherit; cursor: pointer; padding: 2px 6px; }
+.panelList { max-height: 220px; min-height: 60px; overflow-y: auto; }
+.panelList .mkRow { display: block; width: 100%; text-align: left; border: 0; background: none; font: inherit; padding: 4px 10px; cursor: pointer; }
+.panelList .mkRow:hover { background: #eef3ff; }
+.panelList .mkRow.selected { background: #dbe6ff; }
+.panelList .mkEmpty { padding: 6px 10px; color: #888; }
+.toolPanel .mkButtons { display: flex; justify-content: flex-end; gap: 8px; padding: 6px 8px; border-top: 1px solid #ccc; }   /* Cancel last: the lower right corner. */
+.toolPanel .mkButtons button { font: inherit; min-width: 64px; padding: 3px 10px; }
+
+#map.busy { cursor: progress; }
+
+/* Tools list: MapTips opens its own list to the right (mouse over, or a tap). */
+#toolsMenu { overflow: visible; max-height: none; }
+.subWrap { position: relative; }
+#toolbar #toolsMenu button.subHead::after { content: "\25B8"; position: absolute; right: 8px; }
+#toolbar #toolsMenu button.subHead { padding-right: 24px; }
+.subMenu {
+  display: none; position: absolute; left: 100%; top: -4px; z-index: 51; min-width: 210px;
+  background: #fff; border: 1px solid #a0a0a0; box-shadow: 2px 3px 8px rgba(0,0,0,0.25); padding: 3px 0;
+}
+.subWrap.open > .subMenu { display: block; }
+.subWrap.open > button.subHead { background: #e3eefa; }
+.subMenu.toLeft { left: auto; right: 100%; }   /* No room on the right: open to the left (app.js). */
+
+#bmPanel { width: 360px; }
+/* Rotate: below the north arrow (placed by app.js), with the degrees box under it. */
+#rotateBox { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 2; }
+#rotateBox[hidden] { display: none; }
+#btnRotate { font: inherit; padding: 2px 8px; background: #fff; border: 1px solid #888; border-radius: 3px; cursor: pointer; }
+#btnRotate[aria-pressed="true"] { background: #cce4f7; border-color: #3b84d6; }
+#rotateDeg { font: inherit; width: 56px; text-align: center; padding: 1px 2px; box-sizing: border-box; }
+
+/* New version notice: a bar at the top of the page with Reload and Later. */
+#versionNotice {
+  position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 1000;
+  display: flex; align-items: center; gap: 10px; padding: 6px 10px;
+  background: #fff8c4; border: 1px solid #b59a00; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+  font: inherit; max-width: calc(100vw - 20px);
+}
+#versionNotice button { flex: none; }
+
+/* Shortcuts panel: the keys and what they do. */
+#scPanel { width: auto; }
+#scTable { border-collapse: collapse; margin: 6px 10px; }
+#scTable td { padding: 2px 14px 2px 0; vertical-align: top; white-space: nowrap; }
+#scTable td:first-child { font-weight: 600; }
+/* First Name (the Name button) */
+#fnPanel { width: 400px; }
+#fnPanel .fnBody { padding: 6px 10px; }
+#fnPanel .fnHint { margin: 0 0 6px; color: #444; }
+#fnPanel .fnRow { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+#fnPanel .fnRow > label:first-child, #fnPanel .fnLabel { width: 64px; flex: none; }
+#fnPanel #fnText { flex: 1; font: inherit; }
+#fnPanel input[type=number] { width: 70px; font: inherit; }
+#fnPanel select { font: inherit; }
+#fnInfo { margin: 6px 0 0; min-height: 2.6em; white-space: pre-wrap; }
+#fnChartPanel { width: 640px; height: 324px; min-width: 380px; min-height: 230px; resize: both; overflow: hidden; }   /* Drag its lower right corner to resize it. */
+#fnChartInfo { padding: 4px 10px; white-space: pre-wrap; font-size: 0.92em; }
+#fnChartCanvas { display: block; width: 100%; flex: 1 1 0; min-height: 0; touch-action: none; cursor: crosshair; border-top: 1px solid #ccc; }
+
+/* The first names buttons on the map, at its upper left corner. */
+#nameButtons { position: absolute; left: 6px; top: 6px; display: flex; flex-direction: column; gap: 4px; }
+#nameButtons button { font: inherit; padding: 4px 9px; background: #fff; border: 1px solid #888; border-radius: 3px; cursor: pointer; }
+#nameButtons button:hover:not(:disabled) { background: #e3eefa; border-color: #3b84d6; }
+#nameButtons button:disabled { color: #888; cursor: default; }
+#nameButtons button[aria-pressed="true"] { background: #cce4f7; border-color: #3b84d6; }
+
+/* Least popular and Most popular: the list (its rows are placed by app.js, LIST_ROW_PX high). */
+#nlPanel { width: 230px; height: 360px; min-width: 200px; min-height: 220px; resize: both; overflow: hidden; }
+#nlPanel .nlChoices { display: flex; align-items: center; gap: 8px; padding: 6px 8px 2px; }
+#nlPlace { font: inherit; width: 48px; }
+#nlInfo { padding: 2px 10px 4px; }
+#nlList { position: relative; flex: 1 1 0; min-height: 0; overflow-y: auto; border-top: 1px solid #ccc; border-bottom: 1px solid #ccc; }
+#nlList:focus-visible { outline: 2px solid #3b84d6; outline-offset: -2px; }
+#nlRows { position: relative; }
+.nlRow { position: absolute; left: 0; right: 0; height: 21px; line-height: 21px; padding: 0 10px; display: flex; justify-content: space-between; gap: 8px; cursor: pointer; white-space: nowrap; box-sizing: border-box; }
+.nlRow span:last-child { font-variant-numeric: tabular-nums; }
+.nlRow:hover { background: #eef3ff; }
+.nlRow.selected { background: #cce4f7; }
+#nlNote { padding: 4px 10px 2px; font-size: 0.88em; }
+#nlPanel .mkButtons { border-top: 0; }

@@ -1,0 +1,446 @@
+# DrawMap Web Names2
+
+DrawMap Names2 in a web browser: the browser copy of DrawMapPC_Names2, the simplified DrawMap for
+first names, and the replacement for DrawMapWeb_Names. It reads `DrawMap_Names2.cfg` (or
+`DrawMap_Names2.txt`) and has the same tools as the Windows program:
+
+- **Name**, **Least popular** and **Most popular**, three buttons on the map at its upper left corner
+  (see [First names](#first-names-names_file) below)
+- Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev and Next&gt;, Window (zoom to a window)
+  and Drag; the mouse wheel zooms and dragging moves the map
+- **Tools ▾**: Shortcuts…, ID, MapTips ▸ (when a layer has `LAYERn_MAPTIP`) and Bookmarks…
+- the legend, with a check box, a MapTip button and a fold arrow for each layer (drag a row to
+  change the drawing order), the scale bar, the scale box, the north arrow and Rotate
+- the map view, bookmarks and layer choices are remembered in this browser
+
+Measure, Show (Google, Lat-Lon, Elevation, Counts, the time areas), Markups, Find and Route of the other DrawMaps are not
+in it. Their settings in a configuration file are accepted and not used.
+
+It is published at **https://geomaticsllc.github.io/DrawMapWeb_Names2/**. The US data opens straight away with
+`https://geomaticsllc.github.io/DrawMapWeb_Names2/?data=us`.
+
+`data/us/` holds the same US data as DrawMapWeb_Names, with its own `DrawMap_Names2.txt`; open it with
+**Show the US data** on the start page or `?data=us`. Your own data opens with **Open Folder…** (a folder
+on your own computer that holds the configuration file and the files it names). After changing a file in `data/us/`,
+run `tools/make-manifest.ps1`, then `tools/set-version.ps1`. Then push. Anything in `data/` can be
+downloaded by anyone.
+
+## First names (NAMES_FILE)
+
+```
+LAYER1=C:\GIS_Data\SampleShapeFiles\cb_2025_us_state_500k.shp
+LAYER1_NAMES_FILE=C:\GIS_Data\SampleShapeFiles\COMBINED-Sorted.txt.gz
+LAYER1_NAMES_FIELD=STATE
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_NAMES_FILE` | A text file, or the same file packed with gzip (`.gz`), with one record per line, `STATE,SEX,YEAR,NAME,COUNT`: a 2-letter state, `M` or `F`, the year, the name and the number of babies. Only the file name counts: it is looked for in the opened folder and its subfolders. One layer only, a polygon layer. |
+| `LAYERn_NAMES_FIELD` | The layer's field with the 2-letter state (default `STATE`). |
+
+The file is read once a visit, the first time one of the buttons is used.
+
+**Name** opens the First Name window: a name (spellings joined with `+` are added together), Girls or
+Boys, the years (2000 to 2025 at first) and what to shade by: Number of babies (at first), Babies per 10,000 or
+Rank in the state. **Show** shades the states light to dark and opens the trend chart with the state
+at the center of the map. The chart follows the map to the state now at the center, until you click a
+state: then it holds the states you click, up to six, and a click on one of them takes it off. Its key
+gives each state's babies in the years shown, for example `TX (1,234)`. **Clear** empties it and **Save CSV…** downloads the
+figures. Drag its lower right corner to resize it. Resting the mouse on a state shows its figures.
+
+**Least popular** and **Most popular** list every name with its number of babies, the fewest or the most
+first, for the years of the First Name window. The list starts with the state at the center of the
+map (All, the states added together, where there is none). A click on a name, or the arrow keys, shows it on the map with its trend chart;
+typing letters goes to the next name that starts with them. The same button again, Cancel or Esc closes the list.
+
+A name given to fewer than 5 babies in a state in a year is not in the Social Security file, so the
+counts leave those out, and gray states are "fewer than 5", not 0.
+
+## The roads, simplified for the web
+
+`C:\GIS_Data\SampleShapeFiles\US_Major_Roads.shp` is 225.7 MB, too big for GitHub (100 MB per file)
+and slow to download. `US_Major_Roads_Web.shp` beside it is the same roads with the lines simplified
+by the Douglas-Peucker algorithm at 5 meters, made with the Windows program's own command:
+
+```
+DrawMapPC_Names.exe /simplify US_Major_Roads.shp US_Major_Roads_Web.shp 5m
+```
+
+Every point of the original line is within 5 m of the simplified one. Vertices that lines share
+(144,688 where roads meet or cross) are kept in all of them or dropped in all, so roads still meet
+exactly. It is 40.1 MB (2.0 million points of the 13.6 million, 14.8%). The records, the .dbf, .prj,
+.cpg and .colors files are the same, so the road colors, widths and MapTips do not change. At
+1" = 3,580 ft the two look the same.
+
+`US_Small_Streams_Web.shp` is the small streams done the same way at 20 meters (`20m`): 72.0 MB
+instead of 137.2 MB (4.1 million points of 8.2 million, 50%; 91,657 shared vertices kept joined).
+These streams come from 1:1,000,000 maps, whose points are already far apart, so 5 m removed only
+20% (110.6 MB, still too big); their own accuracy is a few hundred meters, so 20 m loses nothing
+real. Tried: 10 m 91.8 MB, 30 m 61.4 MB, 50 m 49.7 MB. At 1" = 14,300 ft the two look the same.
+`/simplify` is described in DrawMap ReadMe.docx (SIMPLIFYING A SHAPE FILE); its summary has only
+counts and sizes, and it checks its own output.
+
+`data/us/DrawMap_Names2.txt` is the web copy of `DrawMap_Names2.CFG`: the same settings, but `LAYER2`
+names `US_Major_Roads_Web.shp`, `LAYER5` `US_Small_Streams_Web.shp` and `LAYER1_NAMES_FILE`
+`COMBINED-Sorted.txt.gz`, and the two corner lines are on, around the 48 states.
+
+For the roads, 2 m would give about 57 MB, 10 m 31 MB and 20 m 25 MB. After making a new copy, put
+it in `data/us/` too, run `tools/make-manifest.ps1` and `tools/set-version.ps1`, and push.
+
+The names file `COMBINED-Sorted.txt` (137.8 MB) is too big as well, so the web copy reads
+`COMBINED-Sorted.txt.gz` beside it: the same file packed with gzip (`gzip -9`), 27.6 MB. It unpacks
+to exactly the original, so the figures are the same (the 459-figure test against DrawMapPC_Names
+matched again), and it is read as fast (about 3 s). Any `NAMES_FILE` that starts with the gzip bytes
+is unpacked as it is read, with the browser's own `DecompressionStream`; a plain text file still
+works. After a new Social Security file, make the .gz again with any gzip tool (for example 7-Zip,
+format gzip).
+
+The names come from the Social Security Administration: *Baby Names from Social Security Card
+Applications – Data by State and District of Columbia*, `namesbystate.zip` from
+https://www.ssa.gov/oact/babynames/state/namesbystate.zip (also listed on data.gov), one file per
+state with lines `STATE,SEX,YEAR,NAME,COUNT`. They are joined and sorted into
+`COMBINED-Sorted.txt`. A name given to fewer than 5 babies in a state in a year is not in the file.
+
+### Keyboard shortcuts
+
+Windows and web (each key does what its button does, and nothing while that button is grayed
+out; keys are ignored while you type in a box, or with Ctrl or Alt held down). The tooltips
+show the key too.
+
+**Tools ▾ → Shortcuts…** (the first entry), or the `?` key, opens this list in a small window that
+stays open while you use the map: opening it does not end the tool that is on, and the keys keep
+working while it is open. Move it by its title bar; it opens
+again where you left it, also the next time (Windows: `DrawMap_Shortcuts.txt` in `WORKING_FOLDER`;
+web: this browser). **Cancel**, choosing Shortcuts… again, or `?` closes it.
+
+| Key | Does |
+|---|---|
+| `F` | Full Extent |
+| `+` or `=` | Zoom In |
+| `-` | Zoom Out |
+| Arrow keys | Pan left, right, up, down |
+| `P` / `N` | &lt;Prev / Next&gt; |
+| `W` | Window |
+| `D` | Drag |
+| `I` | ID |
+| `T` | MapTips: all on, or all off when any is on |
+| `L` | Hide or show the legend |
+| `O` | Layers back in the CFG's order (after dragging them in the legend) |
+| `B` | Bookmarks… |
+| `Esc` | End the tool in use |
+| `V` | Show the version in the status bar |
+| `?` | Open or close the Shortcuts list |
+
+## Privacy
+
+The page is plain HTML and JavaScript and has no server. When you open a folder, your browser
+reads the files on your own computer. Nothing is uploaded. The repository holds only the program.
+
+## Using it
+
+1. Put `DrawMap_Names2.cfg` in the folder that holds your Shape files, or in a folder
+   above them. Some browsers don't show .cfg files to web pages. If the page says it can't find
+   the file, rename it `DrawMap_Names2.txt` (a .txt file whose name starts with
+   `DrawMap` is accepted).
+2. Open the page and click **Open Folder…**, then choose that folder. The browser asks you to
+   let the site view the files.
+3. Edge and Chrome remember the folder. On the next visit the map opens straight away, or
+   after one click on **Open "folder" again**. If Chrome offers **Allow on every visit**,
+   choose it so it doesn't ask again.
+
+Firefox and Safari work too, but they can't remember the folder, so you choose it each time.
+
+### Differences from the Windows DrawMap
+
+| Setting or feature | Web version |
+|---|---|
+| `LAYERn=` paths | Only the file name is used. The file is looked for in the opened folder and up to 3 levels of subfolders. |
+| `WORKING_FOLDER` and `LAYERn_CREATE_SIDX` | Accepted, but ignored. |
+| `.sidx` spatial index files | Not needed. ID finds the record number directly and reads only that record from the .DBF file. |
+| Version (key `V`, in the status bar) | The date and hour the release was published, for example `20261220:08` (`YYYYMMDD:HH`). The Windows version shows the date and hour the program was built, for example `20261220:08`, which changes with every compile. |
+
+All the other settings work the same way: symbol type (`DOT`, `SQUARE`, `TRIANGLE`,
+`DIAMOND`, `CROSS` or `STAR` for points), size and color,
+`MAP_BACKGROUND_COLOR`, and `LOWER_LEFT_LAT_LON` / `UPPER_RIGHT_LAT_LON` (leave both out to
+draw the whole files).
+
+### Drawing order (LAYER_ORDER_BOTTOM_TO_TOP)
+
+Which layer is drawn on top can be set whatever its LAYERn number (Windows, web and the phone
+version):
+
+```
+LAYER_ORDER_BOTTOM_TO_TOP=10,8,3,7,4,5,2,1,6,9
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYER_ORDER_BOTTOM_TO_TOP` | The layer numbers in drawing order, separated by commas: the first is drawn first, at the bottom, each later one over the ones before it, and the last on top. Here LAYER10 (the contours) is drawn first, under everything, and LAYER9 (the geodetic control points) last, on top. |
+
+- The LEGEND lists the layers in the reverse order they are drawn. The layer on top of the
+  Legend list is drawn last, topmost. The layer at the bottom of the Legend list is drawn first,
+  bottommost. With the example the legend reads, from the top: LAYER9, LAYER6, LAYER1, LAYER2,
+  LAYER5, LAYER4, LAYER7, LAYER3, LAYER8, LAYER10.
+- The LAYERn numbers themselves do not change: the other settings still use them, and the status
+  bar counts still list LAYER1 first.
+- A layer left out of the list is drawn first, under the listed layers (the highest number
+  first), so it is at the bottom of the legend. A number above `NUM_LAYERS_TO_DISPLAY` is
+  skipped, and a number listed twice counts once; anything that is not a layer number is an error.
+- Without the line the highest-numbered layer is drawn first, so LAYER1 is on top and the legend
+  lists LAYER1 first.
+- You can also drag a layer up or down in the legend; that order is kept in the browser until
+  this line changes, and the `O` key goes back to it.
+- Street labels are still drawn over every layer.
+
+### Filled polygons (FILL_COLOR)
+
+Polygon layers are drawn as outlines unless they have a fill color (both versions):
+
+```
+LAYER3_FILL_COLOR=LIGHT GREEN
+LAYER3_FILL_OPACITY=40
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_FILL_COLOR` | Fill color, written like `SYMBOL_COLOR` (a name, `#RRGGBB` or `R,G,B`). Polygon layers only. The outline is still drawn on top in `SYMBOL_COLOR`, and holes (a lake inside a town) stay empty. |
+| `LAYERn_FILL_OPACITY` | How solid the fill is, in percent: 100 = solid (the default), 40 = see-through. |
+
+A fill hides the layers drawn under it, so put a filled layer early in
+`LAYER_ORDER_BOTTOM_TO_TOP` (near the bottom of the legend). Without that line lower layer
+numbers are drawn on top, so a filled layer is usually the last one.
+
+### Colors by value (COLOR_FIELD)
+
+Points, lines and polygons can be colored by the value of one of the layer's .DBF fields (all
+versions). Use `COLOR_VALUES` for single values, text or numbers:
+
+```
+LAYER3_COLOR_FIELD=PARTY
+LAYER3_COLOR_VALUES=D:BLUE:Democrat, R:RED:Republican, I:GREEN:Independent
+LAYER3_FILL_OPACITY=40
+```
+
+or `COLOR_RANGES` for ranges of numbers:
+
+```
+LAYER1_COLOR_FIELD=ELEV
+LAYER1_COLOR_RANGES=0-100:BLUE, 100-500:GREEN, 500-1000:ORANGE, 1000+:RED
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_COLOR_FIELD` | The field with the values. It needs `COLOR_VALUES` or `COLOR_RANGES` (one of them, not both). |
+| `LAYERn_COLOR_VALUES` | `value:color` or `value:color:name`, separated by commas. The name is shown in the legend; without one the value is shown. The whole value must match, but capitals and extra spaces do not count, and numbers match as numbers (`1` is also `1.0`). A value or name with a comma, semicolon or colon goes in double quotes. `""` is the blank value, for example `"":GRAY:No data`. |
+| `LAYERn_COLOR_SIZES_MM` | `value:millimeters`, separated by commas: a line width for some of the `COLOR_VALUES` (the others are `SYMBOL_SIZE_MM` wide), for example `INTERSTATE:0.8, US:0.5`. Each value must be one of `COLOR_VALUES`. |
+| `LAYERn_COLOR_RANGES` | The ranges and their colors, separated by commas. A range includes its lower number but not its upper one, so 100 is green here. `1000+` is 1000 and over; `<0` is under 0. Ranges may not overlap. A name for the legend may follow a second colon, as in `1000+:RED:Large` (default: the range, `1000 and over`). |
+
+Colors are written like `SYMBOL_COLOR`. Points and lines are drawn in the color. Polygons are filled
+with it, as solid as `FILL_OPACITY` says, and keep their outline in `SYMBOL_COLOR`.
+
+Features with any other value keep the layer's own colors (polygons: `FILL_COLOR`, or no fill). The
+legend lists the values or ranges under the layer's name, with "other" for those features. Where
+points or lines cover each other, the highest range, or the last value in the list, is on top.
+
+The Windows version writes the field's values to a small file, `<shape name>.colors`, beside the
+Shape file. Copy it to the data folder with the Shape files, and the web versions read it instead
+of the whole .DBF file. Without it they read the .DBF file. The values' colors, names and ranges are not in the
+file, so you can change them without making it again.
+
+### Index contours (INDEX_FIELD)
+
+A contour layer can draw its index contours bolder, as on USGS maps (Windows, web and the phone version):
+
+```
+LAYER10_INDEX_FIELD=CONTOUR
+LAYER10_INDEX_EVERY=10
+LAYER10_INDEX_SIZE_MM=0.6
+LAYER10_INDEX_COLOR=BROWN
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_INDEX_FIELD` | The elevation field. Line layers only; not together with `COLOR_FIELD`. |
+| `LAYERn_INDEX_EVERY` | A line whose value is a whole multiple of this number is an index contour (needed with `INDEX_FIELD`). With 2 ft contours, 10 makes every 5th line an index contour. |
+| `LAYERn_INDEX_SIZE_MM` | Line width of the index contours in millimeters (default: twice `SYMBOL_SIZE_MM`). |
+| `LAYERn_INDEX_COLOR` | Color of the index contours (default: `SYMBOL_COLOR`). |
+
+The legend lists **index (every 10)** and **intermediate** under the layer's name. Like
+`COLOR_FIELD`, the Windows version writes the field's values to `<shape name>.colors` beside the
+Shape file; copy it to the web data folder so the web version need not read the whole .DBF file.
+
+### Highlighting lines by value (HIGHLIGHT)
+
+A layer with `COLOR_FIELD` or `INDEX_FIELD` can mark some of its lines with a see-through band
+under them, like a highlighter pen, for example the contours over 300 ft (Windows, web and the phone version):
+
+```
+LAYER10_HIGHLIGHT=302+:ORANGE:Over 300 ft
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_HIGHLIGHT` | Ranges of the field's values and their band colors, written like `COLOR_RANGES`, each with an optional name for the legend after a second colon. Line and polygon layers only. |
+| `LAYERn_HIGHLIGHT_SIZE_MM` | The band's width in millimeters (default 2). |
+| `LAYERn_HIGHLIGHT_OPACITY` | The band's opacity, 0 to 100 percent (default 50). |
+
+The lines keep their own colors and widths, index contours and their numbers included; each
+range is a row of the legend with a band under the line sample. A range includes its lower
+number, so `300+` would include the 300 ft lines, and `302+` starts above them.
+
+How to read `LAYER10_HIGHLIGHT=302+:ORANGE:Over 300 ft`, split at its colons:
+
+| Part | Meaning |
+|---|---|
+| `302+` | The range: lines whose value is 302 or more (`+` means "and over"). |
+| `ORANGE` | The band's color. |
+| `Over 300 ft` | The name in the legend (optional; without it the legend shows `302 and over`). |
+
+The 2 ft contours go 298, 300, 302 and so on, so `302+` marks only the lines above 300 ft, while
+`300+` would also mark the lines at exactly 300 ft. Other ranges are written the same way:
+`300-310:ORANGE:300 to 310 ft` is 300 up to but not including 310, and `<100:BLUE:Under 100 ft` is
+under 100. Several ranges go on one line, separated by commas, for example
+`302+:ORANGE:Over 300 ft, <20:BLUE:Under 20 ft`.
+
+Contour files from ArcGIS often store the elevation with decimals, for example `12.00000`. The
+Windows program can rewrite such a field as whole numbers, which also shrinks the .DBF file
+(the Biddeford contours: 5.8 MB to 1.2 MB):
+
+```
+DrawMapPC2.exe /dbfinteger input.shp output.shp CONTOUR
+```
+
+It writes `output.dbf` and copies the `.shp`, `.shx`, `.prj` and `.cpg`; the input is not changed.
+Nothing is written if any value is not a whole number. `output_dbfinteger.txt` lists only counts.
+
+To make a big Shape file smaller, `DrawMapPC2.exe /simplify input.shp output.shp 3ft` drops
+vertices that change the outline by less than the tolerance (Douglas-Peucker). Where neighboring
+polygons, or lines that meet, share vertices, each shared vertex is kept in both or dropped in
+both, so no gaps or overlaps open between them. The Biddeford 2 ft contours went from 190 MB to
+68 MB at 3ft.
+
+### Labels along lines (LABEL_FIELDS)
+
+A line layer can show labels, such as street names, when you zoom in (both versions):
+
+```
+LAYER2_LABEL_FIELDS=StreetName,Suffix
+LAYER2_LABEL_SCALE=500
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_LABEL_FIELDS` | The fields that make the label, joined with spaces (`Main` + `St` = `Main St`). Line layers only. |
+| `LAYERn_LABEL_SCALE` | Labels are shown when the map scale is this many feet to the inch on screen or less, that is, zoomed in at least that far (default 200). |
+| `LAYERn_LABEL_POSITION` | `ABOVE` (default): just above the line. `ON_LINE`: in the line, which is left out under the text, in the line's color, as contour numbers on topographic maps. `ON_INDEX`: the same on the index contours only (needs `INDEX_FIELD`). |
+
+Each label is black with a white halo, follows the direction of its line, sits just above it and is never upside down.
+
+Contour numbers in the index contours:
+
+```
+LAYER10_LABEL_FIELDS=CONTOUR
+LAYER10_LABEL_POSITION=ON_INDEX
+```
+
+With `ON_LINE` or `ON_INDEX` the number is centered on the line, in the line's color (the index color for index contours) with no halo, and the line has a gap under it.
+To keep the map readable, some labels are left out:
+
+- Labels go first on the longest straight stretches of line.
+- A label that would overlap one already placed is left out.
+- A name is not repeated within about 3 inches on the screen.
+- A short or winding piece of line too short for its text gets no label.
+
+Labels are drawn on top of every layer and are hidden with their layer in the legend. The
+label texts are read once, after the map has loaded.
+
+The Windows version writes them to a small names file, `<shape name>.labels`, beside the Shape
+file (about 0.8 MB for the Maine roads, whose .DBF file is 70 MB). It is written again when the
+.DBF file or `LABEL_FIELDS` changes. Copy it to the web data folder with the Shape files (and
+run `tools\make-manifest.ps1`): the web version then downloads it instead of the whole .DBF file. Without it, or if it does not match the .DBF file, the web version reads the .DBF file.
+
+### MapTips (MAPTIP)
+
+A layer can show a small box with some of its fields when the mouse rests on one of its
+features (Windows and web; the phone version, which has no mouse, shows it when a feature is tapped):
+
+```
+LAYER2_MAPTIP=STREETNAME,SUFFIX
+LAYER2_MAPTIP_COLOR=WHITE
+LAYER2_MAPTIP_OPACITY=78
+LAYER2_MAPTIP_FIELD_NAMES=F
+LAYER2_MAPTIP_COMMA=F
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_MAPTIP` | The fields shown, separated by commas. All on one line in the box. |
+| `LAYERn_MAPTIP_COLOR` | The box color, written like `SYMBOL_COLOR` (default: white, like the legend). |
+| `LAYERn_MAPTIP_OPACITY` | How solid the box is, in percent (default: 78, like the legend). |
+| `LAYERn_MAPTIP_FIELD_NAMES` | `T` shows each field as `NAME: value`; `F` shows only the values, and leaves out empty ones (default `T`). |
+| `LAYERn_MAPTIP_COMMA` | `T` puts a comma between the fields; `F` only a space (default `F`). |
+| `LAYERn_MAPTIP_FORMAT` | The box's own wording: each `{FIELD}` (one of the `MAPTIP` fields) is replaced by its value, for example `{RD1} & {RD2}` gives `MAIN ST & ELM ST`. It takes the place of `FIELD_NAMES` and `COMMA`. Extra spaces are dropped, and a feature whose fields are all empty gets no MapTip. A field not in `LAYERn_MAPTIP` is an error. A part in square brackets is left out when its fields are all empty: `{ROAD_CLASS}[ {ROADNUM}][, {ROADNAME}]`. `{FIELD:COMMAS}` writes a number with commas: `{POP2025:COMMAS}` gives `12,345`. |
+
+The last five need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
+
+- The box shows for the nearest feature within 10 feet on the ground and goes away when the
+  mouse moves off it, leaves the map or a button is pressed. Layers that are turned off in the
+  legend show no MapTips.
+- The text in the box is smaller than the other text (72%, as in Windows and on the phone), so the
+  box covers little of the map.
+- Each legend row of a layer with MapTips has a speech-bubble button after its check box: gold
+  with dots when MapTips are on, white with a red slash when they are off. A click turns them off or on.
+- **Tools ▾ → MapTips ▸** lists the same layers with a check mark for each one that is on, and
+  **All On** and **All Off**. The menu item is there only when a layer has `LAYERn_MAPTIP`.
+- The choice is kept between sessions: in Windows in `DrawMap_MapTips.txt` in `WORKING_FOLDER`
+  (one line per layer: the Shape file, a tab, then ON or OFF), on the web in this browser's local
+  storage, one set per data folder.
+
+### Zoom limits (MIN_SCALE, MAX_SCALE)
+
+A layer can be drawn only at some map scales (Windows and web, and the phone version), for
+example parcels only when zoomed in:
+
+```
+LAYER4_MAX_SCALE=2000
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_MAX_SCALE` | Drawn only when the map shows this many feet to the inch on the screen or less (zoomed in at least that far). |
+| `LAYERn_MIN_SCALE` | Drawn only at this many feet to the inch or more (zoomed out at least that far). |
+
+Feet to the inch are measured the same way as for `LABEL_SCALE`. Outside its scales a layer is
+not drawn or labelled, and ID, MapTips and Street View skip it; its check box stays as it is and
+its name in the legend turns gray. Each value must be a number
+greater than 0, and `MIN_SCALE` must be less than `MAX_SCALE`.
+
+### Manage Bookmarks (saved map views)
+
+Use **Tools ▾ → Manage Bookmarks** to save a map view under a name and go back to it later. Both versions have it.
+
+- **New…** saves the map view now on the screen. Type a name and press Enter. If that name is already in use (capital letters don't count), DrawMap asks before replacing the old view.
+- Click a name in the list to zoom to that view. You can go back with **&lt;Prev**.
+- To delete a bookmark, use the **✕** next to its name, then click **Delete?** (web). In Windows, use **Delete ▸ name** and answer Yes.
+
+Bookmarks are kept between sessions:
+
+| Version | Where bookmarks are kept |
+|---|---|
+| Windows | `DrawMap_Bookmarks.txt` in `WORKING_FOLDER`, or in the program's folder if `WORKING_FOLDER` is not set. It is a plain text file with one bookmark per line: the name, then the lower-left and upper-right corners in longitude and latitude, separated by tabs. |
+| Web | This browser's local storage. Each data folder has its own list. Another browser or computer has its own bookmarks. Clearing the browser's site data deletes them. |
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `index.html`, `css/app.css` | The page. |
+| `js/app.js` | Toolbar, map view, mouse and keyboard, ID, legend, bookmarks, and the first names windows (at the end of the file). |
+| `js/worker.js` | Reads the Shape files, draws the map image, finds features for ID and MapTips, and reads DBF records. Runs in a Web Worker. |
+| `js/namesworker.js` | Reads the `NAMES_FILE` and works out the figures and the lists (the same rules as `NameIndex.vb` in DrawMapPC_Names2). Runs in its own Web Worker. |
+| `js/config.js` | Reads `DrawMap_Names2.cfg`, with the same keys and checks as the Windows program. |
+| `js/geo.js` | UTM, Web Mercator and State Plane to Lat/Lon, and geodetic distance. |
+| `js/sources.js` | Folder access and remembering the folder between visits. |
+| `js/testhooks.js`, `tools/devserver.ps1` | Testing on this computer only (`?testdata`). |
+| `tools/make-manifest.ps1` | Writes `files.json`, the list of the files in `data/`. |
+| `tools/set-version.ps1` | Raises the `?v=N` number and writes the date and hour of publishing, before each release. |

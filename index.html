@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="published" content="20261222:09">
+  <title>DrawMap Names2</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/app.css?v=1">
+</head>
+<body>
+  <div id="toolbar" role="toolbar" aria-label="Map tools">
+   <div class="tbrow">
+    <button id="btnFull" title="Show the whole search box again (original map)" disabled>Full Extent</button>
+    <span class="sep"></span>
+    <button id="btnZoomIn" title="Double the map scale" disabled>Zoom In</button>
+    <span class="sep"></span>
+    <button id="btnZoomOut" title="Halve the map scale" disabled>Zoom Out</button>
+    <span class="sep"></span>
+    <button data-pan="-1,0" title="Move the view to the left (west)" disabled>&#9664; L</button>
+    <button data-pan="1,0" title="Move the view to the right (east)" disabled>R &#9654;</button>
+    <button data-pan="0,1" title="Move the view up (north)" disabled>U &#9650;</button>
+    <button data-pan="0,-1" title="Move the view down (south)" disabled>&#9660; D</button>
+    <span class="sep"></span>
+    <button class="spacer" type="button" tabindex="-1" aria-hidden="true" disabled></button>
+    <button id="btnPrev" title="Show the previous map view again" disabled>&lt;Prev</button>
+    <button id="btnNext" title="Go forward again to the view shown before &lt;Prev" disabled>Next&gt;</button>
+    <span class="sep"></span>
+    <button id="btnZoomWindow" class="toggle" aria-pressed="false" title="Zoom to a window: left-click one corner, then right-click the opposite corner" disabled>Window</button>
+    <span class="sep"></span>
+    <button id="btnDrag" class="toggle" aria-pressed="false" title="Drag: hold the left mouse button down on the map and move the mouse to move the map (same scale)" disabled>Drag</button>
+    <span class="sep"></span>
+    <!-- Tools: the list of DrawMapPC_Names2: Shortcuts..., | ID, | MapTips > (when a layer has MAPTIP; its items are added by app.js), Bookmarks.... -->
+    <span class="menuWrap" id="toolsWrap">
+      <button id="btnTools" class="id" aria-haspopup="menu" aria-expanded="false" title="Shortcuts, ID, MapTips and Bookmarks" disabled>Tools &#9662;</button>
+      <div id="toolsMenu" class="dropMenu" role="menu" hidden>
+        <button id="btnShortcuts" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="The keyboard shortcuts, in a panel that stays open (move it by its title bar; Cancel closes it) (key ?)" disabled>Shortcuts&hellip;</button>
+        <hr class="menuSep" role="separator">
+        <button id="btnId" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Identify: then click near a symbol to see its DBF record; choose ID again or press Esc to stop" disabled>ID</button>
+        <hr class="menuSep" role="separator">
+        <div class="subWrap" id="mapTipWrap" hidden>
+          <button class="menuItem subHead" type="button" aria-haspopup="menu">MapTips</button>
+          <div class="subMenu" role="menu"><div id="mapTipItems"></div></div>
+        </div>
+        <button id="btnBookmarks" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Saved map views: pick one to zoom to it, New&hellip; to save this view, or Mark Here to number it and mark its center" disabled>Bookmarks&hellip;</button>
+      </div>
+    </span>
+    <span class="spring"></span>
+    <button id="btnOpen" title="Open the folder with DrawMap_Names2.cfg and the Shape files">Open Folder&hellip;</button>
+   </div>
+  </div>
+
+  <div id="mapArea">
+    <canvas id="map" tabindex="0" aria-label="Map"></canvas>
+    <!-- The first names tools (app.js gives them their tooltips). -->
+    <div id="nameButtons">
+      <button type="button" id="btnName" aria-pressed="false" disabled>Name</button>
+      <button type="button" id="btnLeast" aria-pressed="false" disabled>Least popular</button>
+      <button type="button" id="btnMost" aria-pressed="false" disabled>Most popular</button>
+    </div>
+    <div id="zoomLabel" aria-live="polite" title="Map scale: ground feet to one inch of screen"></div>
+    <!-- Rotate (below the north arrow): a drag turns the map; the box shows (and takes) the degrees. -->
+    <div id="rotateBox" hidden>
+      <button type="button" id="btnRotate" aria-pressed="false" title="Rotate: drag on the map to turn it; click the North arrow to put north back up">Rotate</button>
+      <input id="rotateDeg" type="text" inputmode="decimal" autocomplete="off" aria-label="Rotation in degrees clockwise" title="The rotation in degrees clockwise: type a value and press Enter" hidden>
+    </div>
+    <div id="prompt" hidden></div>
+    <!-- Shortcuts: the keyboard shortcuts.  It stays open while the map is used; Cancel closes it. -->
+    <div id="scPanel" class="toolPanel" hidden>
+      <div class="mkHead"><span>Shortcuts</span><button type="button" id="scClose" title="Cancel: close Shortcuts">&#10005;</button></div>
+      <table id="scTable"></table>
+      <div class="mkButtons"><button type="button" id="scCancel">Cancel</button></div>
+    </div>
+    <!-- Manage Bookmarks: the saved views (click one to zoom to it), with New, Delete and Cancel. -->
+    <div id="bmPanel" class="toolPanel" hidden>
+      <div class="mkHead"><span>Bookmarks</span><button type="button" id="bmPanelClose" title="Cancel: close Bookmarks">&#10005;</button></div>
+      <div id="bmList" class="panelList"></div>
+      <div class="mkButtons"><button type="button" id="bmPanelNew" title="Save the map view now on the screen under a name">New&hellip;</button><button type="button" id="bmPanelMark" title="Save this view under the next number and mark the center of the map with that number in a red circle">Mark Here</button><button type="button" id="bmPanelDelete" disabled>Delete</button><button type="button" id="bmPanelCancel">Cancel</button></div>
+    </div>
+    <!-- The Name button: a name, girls or boys, the years and the shading (as DrawMapPC_Names2). Cancel ends First Name. -->
+    <div id="fnPanel" class="toolPanel" hidden>
+      <div class="mkHead"><span>First Name</span><button type="button" id="fnClose" title="Cancel: end First Name">&#10005;</button></div>
+      <div class="fnBody">
+        <p class="fnHint">Type a first name. Join spellings with + to add them together. For example: Catherine + Katherine</p>
+        <div class="fnRow"><label for="fnText">Name</label><input id="fnText" type="text" autocomplete="off" spellcheck="false"></div>
+        <div class="fnRow"><span class="fnLabel"></span><label><input type="radio" name="fnSex" id="fnGirls" checked> Girls</label><label><input type="radio" name="fnSex" id="fnBoys"> Boys</label></div>
+        <div class="fnRow"><label for="fnFrom">Years</label><input id="fnFrom" type="number" step="1" disabled><span>to</span><input id="fnTo" type="number" step="1" disabled></div>
+        <div class="fnRow"><label for="fnShow">Shade by</label><select id="fnShow"><option>Babies per 10,000</option><option>Rank in the state</option><option>Number of babies</option></select></div>
+        <p id="fnInfo"></p>
+      </div>
+      <div class="mkButtons"><button type="button" id="fnGo" disabled>Show</button><button type="button" id="fnCancel">Cancel</button></div>
+    </div>
+    <!-- Least popular and Most popular: every name with its number of babies; a click on one shows it on the map. -->
+    <div id="nlPanel" class="toolPanel" hidden>
+      <div class="mkHead"><span id="nlTitle">Most popular names</span><button type="button" id="nlClose" title="Cancel: close the list">&#10005;</button></div>
+      <div class="nlChoices"><select id="nlPlace" aria-label="State" disabled></select><label><input type="radio" name="nlSex" id="nlGirls" checked> Girls</label><label><input type="radio" name="nlSex" id="nlBoys"> Boys</label></div>
+      <div id="nlInfo" aria-live="polite"></div>
+      <div id="nlList" role="listbox" tabindex="0" aria-label="Names and their number of babies"><div id="nlRows" role="presentation"></div></div>
+      <div id="nlNote">Click a name for its trend chart.</div>
+      <div class="mkButtons"><button type="button" id="nlCancel">Cancel</button></div>
+    </div>
+    <!-- First Name's trend chart: the state at the center of the map, or the states clicked. -->
+    <div id="fnChartPanel" class="toolPanel" hidden>
+      <div class="mkHead"><span>First Name trend</span><button type="button" id="fnChartClose" title="Cancel: close the chart">&#10005;</button></div>
+      <div id="fnChartInfo"></div>
+      <canvas id="fnChartCanvas"></canvas>
+      <div class="mkButtons"><button type="button" id="fnChartClear" title="Take every state off the chart">Clear</button><button type="button" id="fnChartSave" title="Download every year of the states in the chart as DrawMap_FirstName.csv">Save CSV&hellip;</button><button type="button" id="fnChartCancel">Cancel</button></div>
+    </div>
+
+    <div id="startPanel">
+      <h1>DrawMap Names2</h1>
+      <p>Draws the Shape file layers named in <b>DrawMap_Names2.cfg</b> (or the same file renamed <b>DrawMap_Names2.txt</b>),
+         and shades the states by how popular a first name is (the Name button).</p>
+      <p>Open the folder that holds that file and the Shape files (.shp, .shx, .dbf, .prj).
+         The Shape files may also be in its subfolders.</p>
+      <p id="reopenRow" hidden><button id="btnReopen" class="big"></button></p>
+      <p><button id="btnStartOpen" class="big">Open Folder&hellip;</button></p>
+      <p class="note">Your files are read by this browser on your own computer.
+         Nothing is uploaded: this page has no server.</p>
+
+      <p>No data of your own?  <button id="btnSample">Show the US data</button><br>
+         <span class="note">US states, counties (with population density), major roads, lakes, rivers and
+         streams, and baby first names by state, published with this page (about 170 MB is downloaded,
+         and 28 MB more the first time the names are used).</span></p>
+      <p class="note" id="browserNote" hidden>This browser cannot remember the folder, so you will
+         choose it each time.  Microsoft Edge and Google Chrome remember it.</p>
+      <input id="folderInput" type="file" webkitdirectory multiple hidden>
+    </div>
+  </div>
+
+  <div id="statusbar">
+    <span id="statusText">Open a folder to start.</span>
+    <progress id="progress" max="100" value="0" hidden></progress>
+    <span id="coordText"></span>
+  </div>
+
+  <dialog id="recordDlg">
+    <form method="dialog">
+      <h2 id="recordTitle"></h2>
+      <div id="recordInfo"></div>
+      <div class="tableWrap"><table id="recordTable"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody></tbody></table></div>
+      <div class="buttons"><button type="button" id="recordCopy">Copy</button><button value="close" autofocus title="Close this record; ID stays on for the next click">Close</button><button value="cancel" title="Close this record and end ID">Cancel</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="msgDlg">
+    <form method="dialog">
+      <h2 id="msgTitle"></h2>
+      <pre id="msgText"></pre>
+      <div class="buttons"><button value="ok" autofocus>OK</button></div>
+    </form>
+  </dialog>
+  <dialog id="bmDlg">
+    <form method="dialog">
+      <h2>New Bookmark</h2>
+      <p><label for="bmName">Name for the map view now on the screen:</label><br>
+         <input id="bmName" maxlength="80" autocomplete="off"></p>
+      <p id="bmNote" class="note"></p>
+      <div class="buttons"><button value="ok" id="bmSave">Save</button><button type="button" id="bmCancel">Cancel</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="cfgDlg">
+    <form method="dialog">
+      <h2>Choose the configuration file</h2>
+      <p>This folder has no DrawMap_Names2.cfg or .txt, but has these configuration files:</p>
+      <select id="cfgSelect" size="6"></select>
+      <div class="buttons"><button value="ok" id="cfgOk">Open</button><button value="cancel">Cancel</button></div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/app.js?v=1"></script>
+</body>
+</html>

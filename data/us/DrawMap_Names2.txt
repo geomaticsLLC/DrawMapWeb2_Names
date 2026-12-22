@@ -1,0 +1,99 @@
+'Settings for DrawMapWeb_Names2 (the web copy of DrawMap_Names2.CFG; LAYER2 and LAYER5 are the roads and small streams simplified for the web, made with DrawMapPC_Names /simplify at 5 m and 20 m, and the names file is gzipped).
+'Settings for DrawMapPC_Names2: the US states, for the Name button, the major US roads, and rivers and lakes.
+'The program finds this file by itself, because it is in the program's own folder tree.
+'Alaska and Hawaii are outside this box: take the two corner lines out to map every state.
+NUM_LAYERS_TO_DISPLAY=7
+LAYER1=C:\GIS_Data\SampleShapeFiles\cb_2025_us_state_500k.shp
+LAYER2=C:\GIS_Data\SampleShapeFiles\US_Major_Roads_Web.shp
+LAYER3=C:\GIS_Data\SampleShapeFiles\US_Lakes.shp
+LAYER4=C:\GIS_Data\SampleShapeFiles\US_Rivers.shp
+LAYER5=C:\GIS_Data\SampleShapeFiles\US_Small_Streams_Web.shp
+LAYER6=C:\GIS_Data\SampleShapeFiles\cb_2025_us_state_500k.shp
+LAYER7=C:\GIS_Data\SampleShapeFiles\cb_2025_us_county_500k.shp
+WORKING_FOLDER=C:\GIS_Data\Testing\FirstNames
+LOWER_LEFT_LAT_LON=24.3,-125
+UPPER_RIGHT_LAT_LON=49.5,-66.8
+
+LAYER1_SYMBOL_TYPE=LINE
+LAYER1_SYMBOL_SIZE_MM=0.2
+LAYER1_SYMBOL_COLOR=GRAY
+LAYER1_NAMES_FILE=C:\GIS_Data\SampleShapeFiles\COMBINED-Sorted.txt.gz
+LAYER1_NAMES_FIELD=STATE
+
+'Major US roads (US DOT, National Transportation Atlas Database).  Each road class has its own color
+'and line width in millimeters; the last class in COLOR_VALUES is drawn on top.
+LAYER2_SYMBOL_TYPE=LINE
+LAYER2_SYMBOL_SIZE_MM=0.13
+LAYER2_SYMBOL_COLOR=#B0B0B0
+LAYER2_COLOR_FIELD=ROAD_CLASS
+LAYER2_COLOR_VALUES=OTHER:#B0B0B0:Other major road, STATE:#4C9A5B:State highway, US:#E08A00:US highway, INTERSTATE:#C8102E:Interstate
+LAYER2_COLOR_SIZES_MM=OTHER:0.13, STATE:0.2, US:0.35, INTERSTATE:0.6
+'MapTip: the road class, number and name.  A part in [ ] is left out when its field is blank.
+LAYER2_MAPTIP=ROAD_CLASS,ROADNUM,ROADNAME
+LAYER2_MAPTIP_COLOR=WHITE
+LAYER2_MAPTIP_OPACITY=78
+LAYER2_MAPTIP_FORMAT={ROAD_CLASS}[ {ROADNUM}][, {ROADNAME}]
+
+'Water (USGS National Atlas, 1:1,000,000 scale).  LAYER1 is drawn on top and LAYER5 at the bottom, so
+'the lakes cover the river lines that run through them, and the roads are drawn over the water.
+'Lakes, reservoirs and the widest rivers: filled.
+LAYER3_SYMBOL_TYPE=LINE
+LAYER3_SYMBOL_SIZE_MM=0.13
+LAYER3_SYMBOL_COLOR=#6FA8DC
+LAYER3_COLOR_FIELD=KIND
+LAYER3_COLOR_VALUES=DRY:#E8DCC0:Dry lake, INTERMITTENT:#DCEBF7:Lake part of the year, RIVER:#9CC7EC:Wide river, LAKE:#9CC7EC:Lake or reservoir
+LAYER3_MAPTIP=NAME
+LAYER3_MAPTIP_COLOR=WHITE
+LAYER3_MAPTIP_OPACITY=78
+LAYER3_MAPTIP_FORMAT={NAME}
+
+'Rivers and canals: the bigger the river (Strahler stream order 4 to 7), the thicker and darker.
+LAYER4_SYMBOL_TYPE=LINE
+LAYER4_SYMBOL_SIZE_MM=0.13
+LAYER4_SYMBOL_COLOR=#8DBBE6
+LAYER4_COLOR_FIELD=SIZE
+LAYER4_COLOR_VALUES=CANAL:#12A5A5:Canal or waterway, SMALL:#8DBBE6:Small river, MEDIUM:#5B9BD9:Medium river, LARGE:#2F74C0:Large river, MAJOR:#124E9C:Major river
+LAYER4_MAPTIP=NAME
+LAYER4_MAPTIP_COLOR=WHITE
+LAYER4_MAPTIP_OPACITY=78
+LAYER4_MAPTIP_FORMAT={NAME}
+LAYER4_COLOR_SIZES_MM=CANAL:0.15, SMALL:0.15, MEDIUM:0.3, LARGE:0.5, MAJOR:0.8
+
+'Small streams (stream order 1 to 3): drawn only when zoomed in to LAYER5_MAX_SCALE feet per inch or less.
+LAYER5_SYMBOL_TYPE=LINE
+LAYER5_SYMBOL_SIZE_MM=0.13
+LAYER5_SYMBOL_COLOR=#A9CDEE
+LAYER5_COLOR_FIELD=SIZE
+LAYER5_COLOR_VALUES=INTERMITTENT:#C9D9E6:Stream part of the year, STREAM:#A9CDEE:Small stream
+LAYER5_MAPTIP=NAME
+LAYER5_MAPTIP_COLOR=WHITE
+LAYER5_MAPTIP_OPACITY=78
+LAYER5_MAPTIP_FORMAT={NAME}
+LAYER5_MAX_SCALE=100000
+
+'Population density: people per square mile of land (POP2025, the Census Bureau's July 2025 estimate, divided
+'by the land area; water does not count).  LAYER6 colors the states, LAYER7 the counties.  The counties are
+'drawn over the states, so uncheck LAYER7 in the legend to see the states.  Both are drawn under the water and
+'roads, with LAYER1's state lines on top.  Puerto Rico and the territories have no population here, so they
+'are not colored.
+LAYER_ORDER_BOTTOM_TO_TOP=6,7,5,4,3,2,1
+LAYER6_SYMBOL_TYPE=LINE
+LAYER6_SYMBOL_SIZE_MM=0.1
+LAYER6_SYMBOL_COLOR=WHITE
+'LAYER6 is drawn as plain outlines, not colored by density (the counties, LAYER7, show the density). To color the states again, remove the ' before the next two lines.
+'LAYER6_COLOR_FIELD=DENSITY
+'LAYER6_COLOR_RANGES=<10:#F2F0F7:Under 10 people per sq mi, 10-50:#DADAEB:10 to 50, 50-100:#BCBDDC:50 to 100, 100-500:#9E9AC8:100 to 500, 500-1000:#756BB1:500 to 1000, 1000+:#54278F:1000 and over
+LAYER6_MAPTIP=STATE,POP2025,DENSITY
+LAYER6_MAPTIP_COLOR=WHITE
+LAYER6_MAPTIP_OPACITY=78
+LAYER6_MAPTIP_FORMAT={STATE}[: {POP2025:COMMAS} people][, {DENSITY:COMMAS} per sq mi]
+
+LAYER7_SYMBOL_TYPE=LINE
+LAYER7_SYMBOL_SIZE_MM=0.05
+LAYER7_SYMBOL_COLOR=WHITE
+LAYER7_COLOR_FIELD=DENSITY
+LAYER7_COLOR_RANGES=<10:#F2F0F7:Under 10 people per sq mi, 10-50:#DADAEB:10 to 50, 50-100:#BCBDDC:50 to 100, 100-500:#9E9AC8:100 to 500, 500-1000:#756BB1:500 to 1000, 1000+:#54278F:1000 and over
+LAYER7_MAPTIP=COUNTY,STATE,POP2025,DENSITY
+LAYER7_MAPTIP_COLOR=WHITE
+LAYER7_MAPTIP_OPACITY=78
+LAYER7_MAPTIP_FORMAT={COUNTY}, {STATE}[: {POP2025:COMMAS} people][, {DENSITY:COMMAS} per sq mi]
