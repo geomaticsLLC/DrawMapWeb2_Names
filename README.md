@@ -4,13 +4,14 @@ DrawMap Names2 in a web browser: the browser copy of DrawMapPC_Names2, the simpl
 first names, and the replacement for DrawMapWeb_Names. It reads `DrawMap_Names2.cfg` (or
 `DrawMap_Names2.txt`) and has the same tools as the Windows program:
 
-- **Name**, **Least popular**, **Most popular** and **Compare names**, four buttons on the map at its upper left corner
-  (see [First names](#first-names-names_file) below)
+- **Name**, **Least popular**, **Most popular**, **Compare names**, **Rising / Falling** and **Top name by state**, six
+  buttons on the map at its upper left corner (see [First names](#first-names-names_file) below)
 - Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev and Next&gt;, Window (zoom to a window)
   and Drag; the mouse wheel zooms and dragging moves the map
 - **Tools ▾**: Shortcuts…, ID, MapTips ▸ (when a layer has `LAYERn_MAPTIP`) and Bookmarks…
 - the legend, with a check box, a MapTip button and a fold arrow for each layer (drag a row to
-  change the drawing order), the scale bar, the scale box, the north arrow and Rotate
+  change the drawing order), the scale bar, the scale box (`1" = 4,990 ft`, or `1" = 2.5 mi`
+  above 5,280 ft; the scale settings are always in feet), the north arrow and Rotate
 - the map view, bookmarks and layer choices are remembered in this browser
 
 Measure, Show (Google, Lat-Lon, Elevation, Counts, the time areas), Markups, Find and Route of the other DrawMaps are not
@@ -68,6 +69,18 @@ Typing letters goes to the next name that starts with them. The same button agai
 added together (All). It starts with the state at the center of the map. The key gives each name's babies in the
 years chosen, which are the same years as in the other windows. The map does not change.
 
+**Rising / Falling** lists the names that gained or lost the most from the first year to the last, the biggest change
+first, for a state (at first the one at the center of the map) or All. Each row has the name's babies in the two years
+and the change in babies per 10,000 girls or boys, so years and states with more births compare fairly. `<5` means
+fewer than 5 babies, not in the file; it counts as zero. **Name** and **Change** above the list sort it, and a second
+click reverses the order. A click on a name shows its map and trend chart, as in the other lists.
+
+**Top name by state** colors each state by its most popular girls' or boys' name in one year and writes the name on it.
+The slider picks the year, any year in the file. The names that are first in the most states, up to eight, have a color
+each, which they keep from year to year; the others are gray. The legend gives the number of states for each. A name is written
+only where it fits, so zoom in to see more of them. Resting the mouse on a state shows its first five names. It starts with the last
+year of the other windows, but its slider does not change their years. **Name** ends it, and it ends Name, since both color the map.
+
 A name given to fewer than 5 babies in a state in a year is not in the Social Security file, so the
 counts leave those out, and gray states are "fewer than 5", not 0.
 
@@ -91,7 +104,7 @@ exactly. It is 40.1 MB (2.0 million points of the 13.6 million, 14.8%). The reco
 instead of 137.2 MB (4.1 million points of 8.2 million, 50%; 91,657 shared vertices kept joined).
 These streams come from 1:1,000,000 maps, whose points are already far apart, so 5 m removed only
 20% (110.6 MB, still too big); their own accuracy is a few hundred meters, so 20 m loses nothing
-real. Tried: 10 m 91.8 MB, 30 m 61.4 MB, 50 m 49.7 MB. At 1" = 14,300 ft the two look the same.
+real. Tried: 10 m 91.8 MB, 30 m 61.4 MB, 50 m 49.7 MB. At 1" = 14,300 ft (2.7 mi) the two look the same.
 `/simplify` is described in DrawMap ReadMe.docx (SIMPLIFYING A SHAPE FILE); its summary has only
 counts and sizes, and it checks its own output.
 
