@@ -9,9 +9,9 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=3';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=3';
-import { geodeticDistance } from './geo.js?v=3';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=4';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=4';
+import { geodeticDistance } from './geo.js?v=4';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -49,7 +49,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=3', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=4', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -2372,7 +2372,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=3');
+    const m = await import('./testhooks.js?v=4');
     m.install({ openFolder, request, namesRequest, getState, setView, invalidate });
     return;
   }
@@ -2445,7 +2445,7 @@ let nameLegend = [];                // The legend lines under the layer: {label,
 let nameStats = [];                 // Per state of nameIdx: {count, total, rank}.
 let nameIds = [], nameTitle = '', nameSex = NAME_GIRLS, nameYear0 = 0, nameYear1 = 0, nameShow = NAME_COUNT;
 const NAME_START_FROM = 2000, NAME_START_TO = 2025;    // The years the window opens with the first time (kept within the names file's years).
-let nameLastText = '', nameLastFrom = NAME_START_FROM, nameLastTo = NAME_START_TO, nameWasSingle = false, nameFilling = false;
+let nameLastText = '', nameLastFrom = NAME_START_FROM, nameLastTo = NAME_START_TO, nameFilling = false;
 let nameSeq = 0;                    // Raised with each search, so an older answer is dropped.
 let nameChart = [];                 // The states in the trend chart: {state, slot, years, parts}.
 let nameChartFollows = false;       // The chart shows the state at the center of the map (no state was clicked yet).
@@ -2459,7 +2459,7 @@ const namesPending = new Map();
 let namesNextId = 1;
 function namesRequest(type, payload) {
   if (!namesWorker) {
-    namesWorker = new Worker(new URL('./namesworker.js?v=3', import.meta.url), { type: 'module' });
+    namesWorker = new Worker(new URL('./namesworker.js?v=4', import.meta.url), { type: 'module' });
     namesWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'progress') { ui.progress.value = m.percent; return; }
@@ -2549,7 +2549,6 @@ async function openFirstName() {
   openToolWin(panel, ui.firstName, () => {
     panel.hidden = true;
     nameLastText = input.value;
-    if (!$('fnFrom').disabled) { nameLastFrom = Number($('fnFrom').value); nameLastTo = Number($('fnTo').value); }
     clearNames();
     canvas.focus();
   });
@@ -2557,21 +2556,9 @@ async function openFirstName() {
   input.select();
   if (!(await readNames())) { if (toolWin && toolWin.el === panel) closeToolWin(); return; }
   if (!toolWin || toolWin.el !== panel) return;              // Closed meanwhile.
-  nameFilling = true;
-  for (const id of ['fnFrom', 'fnTo']) {
-    const n = $(id);
-    n.min = nameIdx.firstYear;
-    n.max = nameIdx.lastYear;
-    n.disabled = false;
-  }
-  $('fnFrom').value = Math.max(nameIdx.firstYear, Math.min(nameIdx.lastYear, nameLastFrom));
-  $('fnTo').value = Math.max(nameIdx.firstYear, Math.min(nameIdx.lastYear, nameLastTo));
-  nameWasSingle = $('fnFrom').value === $('fnTo').value;
-  nameFilling = false;
+  setNameYearRange('fn');
   $('fnInfo').textContent = `${nameIdx.numNames.toLocaleString()} names, ${nameIdx.firstYear} to ${nameIdx.lastYear}.`;
   $('fnGo').disabled = false;
-  nameLastFrom = Number($('fnFrom').value);
-  nameLastTo = Number($('fnTo').value);
 }
 
 /** The year in a box, kept within the file's years (other when it is not a number). */
@@ -2580,27 +2567,44 @@ function nameYearIn(box, other) {
   return Math.max(nameIdx.firstYear, Math.min(nameIdx.lastYear, box.value.trim() && Number.isFinite(v) ? v : other));
 }
 
-/** A year is being typed: it counts once it is a whole year of the file (the arrows always give one). */
-function nameYearTyped(first) {
-  const v = $(first ? 'fnFrom' : 'fnTo').value;
-  if (/^\d{4}$/.test(v) && Number(v) >= nameIdx.firstYear && Number(v) <= nameIdx.lastYear) nameYearChanged(first);
+/** A year is being typed: it counts once it is a whole year of the file (the arrow keys always give one). */
+function nameYearTyped(win, first) {
+  const v = $(win + (first ? 'From' : 'To')).value;
+  if (/^\d{4}$/.test(v) && Number(v) >= nameIdx.firstYear && Number(v) <= nameIdx.lastYear) nameYearChanged(win, first);
 }
 
-/** The years: kept in order.  While both are the same year, the first year takes the second along. */
-function nameYearChanged(first) {
+/** A year was changed in the First Name window (win 'fn') or in the Least or Most popular list ('nl'): the years are
+ *  kept in order, and the same in both.  While both are the same year, the first year takes the second along. */
+function nameYearChanged(win, first) {
   if (nameFilling) return;
-  const a = $('fnFrom'), b = $('fnTo');
-  let from = nameYearIn(a, nameLastFrom), to = nameYearIn(b, nameLastTo);
-  if (first && (nameWasSingle || from > to)) to = from;
+  let from = nameYearIn($(win + 'From'), nameLastFrom), to = nameYearIn($(win + 'To'), nameLastTo);
+  if (first && (nameLastFrom === nameLastTo || from > to)) to = from;
   if (!first && to < from) from = to;
-  if (a.value !== String(from)) a.value = from;
-  if (b.value !== String(to)) b.value = to;
-  nameWasSingle = from === to;
+  putNameYears(from, to);
   if (from === nameLastFrom && to === nameLastTo) return;    // Already shown.
   nameLastFrom = from;
   nameLastTo = to;
   findName(false);
   updateNameList();
+}
+
+/** Put the years in the First Name window and in the list. */
+function putNameYears(from, to) {
+  for (const win of ['fn', 'nl']) {
+    for (const [id, year] of [[win + 'From', from], [win + 'To', to]]) if ($(id).value !== String(year)) $(id).value = year;
+  }
+}
+
+/** The names file has been read: let a window's boxes take its years. */
+function setNameYearRange(win) {
+  [nameLastFrom, nameLastTo] = currentNameYears();
+  for (const id of [win + 'From', win + 'To']) {
+    const n = $(id);
+    n.min = nameIdx.firstYear;
+    n.max = nameIdx.lastYear;
+    n.disabled = false;
+  }
+  putNameYears(nameLastFrom, nameLastTo);
 }
 
 /** Show the name in the window on the map.  asked: the Show button (fromList: a name chosen in the Least or Most popular
@@ -3120,10 +3124,12 @@ $('fnText').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { e
 for (const id of ['fnFrom', 'fnTo', 'fnShow', 'fnGirls', 'fnBoys']) $(id).addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); closeToolWin(); } });
 $('fnGirls').onchange = $('fnBoys').onchange = () => findName(false);
 $('fnShow').onchange = () => findName(false);
-$('fnFrom').oninput = () => nameYearTyped(true);
-$('fnTo').oninput = () => nameYearTyped(false);
-$('fnFrom').onchange = () => nameYearChanged(true);
-$('fnTo').onchange = () => nameYearChanged(false);
+for (const win of ['fn', 'nl']) {
+  $(win + 'From').oninput = () => nameYearTyped(win, true);
+  $(win + 'To').oninput = () => nameYearTyped(win, false);
+  $(win + 'From').onchange = () => nameYearChanged(win, true);
+  $(win + 'To').onchange = () => nameYearChanged(win, false);
+}
 $('fnCancel').onclick = closeToolWin;
 $('fnClose').onclick = closeToolWin;
 $('fnChartCanvas').addEventListener('pointermove', nameChartPointer);
@@ -3161,9 +3167,8 @@ let nameListTyped = '', nameListTypedAt = 0;
 
 function nameListOpen() { return !$('nlPanel').hidden; }
 
-/** The years to list: the open First Name window's, else the ones it last had. */
+/** The years to list, within the names file's. */
 function currentNameYears() {
-  if (!$('fnPanel').hidden && !$('fnFrom').disabled) return [nameYearIn($('fnFrom'), nameLastFrom), nameYearIn($('fnTo'), nameLastTo)];
   return [nameLastFrom, nameLastTo].map((y) => Math.max(nameIdx.firstYear, Math.min(nameIdx.lastYear, y)));
 }
 
@@ -3185,7 +3190,9 @@ async function showNameList(most) {
   const panel = $('nlPanel'), place = $('nlPlace'), seq = ++nameListSeq;
   $(nameSex === NAME_GIRLS ? 'nlGirls' : 'nlBoys').checked = true;
   place.replaceChildren();
-  place.disabled = true;
+  place.disabled = $('nlFrom').disabled = $('nlTo').disabled = true;
+  $('nlFrom').value = nameLastFrom;
+  $('nlTo').value = nameLastTo;
   $('nlInfo').textContent = 'Reading the names file...';
   panel.hidden = false;
   if (!panelPos.nlPanel) {                                   // The first time: beside the buttons.
@@ -3202,6 +3209,7 @@ async function showNameList(most) {
   place.append(...['All', ...nameIdx.states].map((t) => new Option(t, t)));
   place.selectedIndex = f >= 0 ? nameStateOf[f] + 1 : 0;     // The state at the center of the map, or All where there is none.
   place.disabled = false;
+  setNameYearRange('nl');
   await updateNameList();
 }
 

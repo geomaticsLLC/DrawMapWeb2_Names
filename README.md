@@ -52,7 +52,8 @@ gives each state's babies in the years shown, for example `TX (1,234)`. **Clear*
 figures. Drag its lower right corner to resize it. Resting the mouse on a state shows its figures.
 
 **Least popular** and **Most popular** list every name with its number of babies, the fewest or the most
-first, for the years of the First Name window. The list starts with the state at the center of the
+first, for the years in the list's own boxes. They start as the years of the First Name window, and a change
+in one is made in the other, so a name's map and chart have the years of its count. The list starts with the state at the center of the
 map (All, the states added together, where there is none). A click on a name, or the arrow keys, shows it on the map with its trend chart.
 **Name** above the list sorts it by name, A to Z, and a second click Z to A; **Count** puts it back in the order of the counts.
 Typing letters goes to the next name that starts with them. The same button again, Cancel or Esc closes the list.
