@@ -6,7 +6,7 @@
   <meta name="published" content="20261222:10">
   <title>DrawMap Names2</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/app.css?v=4">
+  <link rel="stylesheet" href="css/app.css?v=5">
 </head>
 <body>
   <div id="toolbar" role="toolbar" aria-label="Map tools">
@@ -96,7 +96,7 @@
       <div class="nlChoices"><select id="nlPlace" aria-label="State" disabled></select><label><input type="radio" name="nlSex" id="nlGirls" checked> Girls</label><label><input type="radio" name="nlSex" id="nlBoys"> Boys</label></div>
       <div class="nlChoices"><label for="nlFrom">Years</label><input id="nlFrom" type="number" step="1" aria-label="First year" disabled><span>to</span><input id="nlTo" type="number" step="1" aria-label="Last year" disabled></div>
       <div id="nlInfo" aria-live="polite"></div>
-      <div class="nlSorts"><button type="button" id="nlByName" title="Sort by name, A to Z; click again for Z to A">Name</button><button type="button" id="nlByCount" title="Sort by the number of babies">Count</button></div>
+      <div class="nlSorts"><button type="button" id="nlByName" title="Sort by name, A to Z; click again for Z to A">Name</button><button type="button" id="nlByCount" title="Sort by the number of babies; click again to reverse">Count</button></div>
       <div id="nlList" role="listbox" tabindex="0" aria-label="Names and their number of babies"><div id="nlRows" role="presentation"></div></div>
       <div id="nlNote">Click a name for its trend chart.</div>
       <div class="mkButtons"><button type="button" id="nlCancel">Cancel</button></div>
@@ -171,6 +171,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=4"></script>
+  <script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>

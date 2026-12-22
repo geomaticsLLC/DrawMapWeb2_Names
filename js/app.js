@@ -9,9 +9,9 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=4';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=4';
-import { geodeticDistance } from './geo.js?v=4';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=5';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=5';
+import { geodeticDistance } from './geo.js?v=5';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -49,7 +49,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=4', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=5', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -2372,7 +2372,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=4');
+    const m = await import('./testhooks.js?v=5');
     m.install({ openFolder, request, namesRequest, getState, setView, invalidate });
     return;
   }
@@ -2459,7 +2459,7 @@ const namesPending = new Map();
 let namesNextId = 1;
 function namesRequest(type, payload) {
   if (!namesWorker) {
-    namesWorker = new Worker(new URL('./namesworker.js?v=4', import.meta.url), { type: 'module' });
+    namesWorker = new Worker(new URL('./namesworker.js?v=5', import.meta.url), { type: 'module' });
     namesWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'progress') { ui.progress.value = m.percent; return; }
@@ -3150,8 +3150,8 @@ new ResizeObserver(() => drawNameChart()).observe($('fnChartCanvas'));
 //   The lists use the years of the First Name window (2000 to 2025 until they are changed) and change
 //   with them.  They start with the state at the center of the map (All, the states added together,
 //   where there is none); the box at the top picks another.  Name above the list sorts it by name, A-Z,
-//   and Z-A when clicked again; Count puts it back in the order of the counts (so does opening the list
-//   again, or changing between Least and Most popular).  Equal counts are in A-Z order.  A name is
+//   and Z-A when clicked again; Count sorts it by the counts, and the other way round when
+//   clicked again.  Opening the list again, or changing between Least and Most popular, starts with that list's own order.  Equal counts are in A-Z order.  A name is
 //   in the file only for the states and years in which 5 or more babies got it, so the counts leave
 //   out the smaller ones.  A click on a name (or the arrow keys) shows it on the map with its trend
 //   chart, through the First Name window.  Choosing the same button again, Cancel or Esc closes the
@@ -3160,7 +3160,7 @@ new ResizeObserver(() => drawNameChart()).observe($('fnChartCanvas'));
 const LIST_ROW_PX = 21;
 let nameListMost = false;           // The open list shows the most popular first.
 let nameListRows = [];              // [{name, count}], in the order shown.
-let nameListSort = 0;               // 0 = by count, 1 = by name A-Z, -1 = Z-A.
+let nameListSort = 0;               // 0 = by count, 2 = by count the other way round, 1 = by name A-Z, -1 = Z-A.
 let nameListAt = -1;                // The row chosen, or -1.
 let nameListSeq = 0;                // Raised with each filling (and on closing), so an older answer is dropped.
 let nameListTyped = '', nameListTypedAt = 0;
@@ -3222,11 +3222,14 @@ function showNameListTitle() {
 
 /** The arrow is on the button the list is sorted by: up = A-Z or the fewest first, down = Z-A or the most first. */
 function showNameListSort() {
-  $('nlByName').textContent = 'Name' + (nameListSort === 0 ? '' : nameListSort > 0 ? ' ▲' : ' ▼');
-  $('nlByCount').textContent = 'Count' + (nameListSort !== 0 ? '' : nameListMost ? ' ▼' : ' ▲');
+  $('nlByName').textContent = 'Name' + (nameListSort === 1 ? ' ▲' : nameListSort === -1 ? ' ▼' : '');
+  $('nlByCount').textContent = 'Count' + (Math.abs(nameListSort) === 1 ? '' : nameListMostFirst() ? ' ▼' : ' ▲');
 }
 
-/** Name or Count was clicked: 0 = by count, 1 = by name A-Z, -1 = Z-A. */
+/** By count: the most first? */
+function nameListMostFirst() { return nameListMost !== (nameListSort === 2); }
+
+/** Name or Count was clicked: the new nameListSort. */
 function sortNameList(sort) {
   nameListSort = sort;
   showNameListSort();
@@ -3248,7 +3251,7 @@ async function updateNameList() {
   const place = $('nlPlace');
   if (!nameListOpen() || !nameIdx || place.disabled) return;
   const [y0, y1] = currentNameYears(), seq = ++nameListSeq;
-  const r = await namesRequest('totals', { state: place.selectedIndex - 1, sex: $('nlGirls').checked ? NAME_GIRLS : NAME_BOYS, y0, y1, most: nameListMost, sort: nameListSort });
+  const r = await namesRequest('totals', { state: place.selectedIndex - 1, sex: $('nlGirls').checked ? NAME_GIRLS : NAME_BOYS, y0, y1, most: nameListMostFirst(), sort: nameListSort === 2 ? 0 : nameListSort });
   if (seq !== nameListSeq) return;
   nameListRows = r.names.map((name, i) => ({ name, count: r.counts[i] }));
   nameListAt = -1;
@@ -3333,7 +3336,7 @@ ui.most.onclick = () => showNameList(true);
 $('nlPlace').onchange = updateNameList;
 $('nlGirls').onchange = $('nlBoys').onchange = updateNameList;
 $('nlByName').onclick = () => sortNameList(nameListSort === 1 ? -1 : 1);
-$('nlByCount').onclick = () => sortNameList(0);
+$('nlByCount').onclick = () => sortNameList(nameListSort === 0 ? 2 : 0);
 $('nlCancel').onclick = $('nlClose').onclick = closeNameList;
 // Typing in the list window is not a map shortcut; Esc there closes only the list.
 $('nlPanel').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); closeNameList(); } });
