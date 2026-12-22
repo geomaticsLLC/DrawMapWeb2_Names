@@ -54,7 +54,8 @@ figures. Drag its lower right corner to resize it. Resting the mouse on a state 
 **Least popular** and **Most popular** list every name with its number of babies, the fewest or the most
 first, for the years in the list's own boxes. They start as the years of the First Name window, and a change
 in one is made in the other, so a name's map and chart have the years of its count. The list starts with the state at the center of the
-map (All, the states added together, where there is none). A click on a name, or the arrow keys, shows it on the map with its trend chart.
+map (All, the states added together, where there is none). A click on a name, or the arrow keys, shows it on the map with its trend chart,
+which then has the list's state, or one line for all the states added together (All).
 **Name** above the list sorts it by name, A to Z, and a second click Z to A; **Count** sorts it by the counts, and a second click reverses that.
 Typing letters goes to the next name that starts with them. The same button again, Cancel or Esc closes the list.
 

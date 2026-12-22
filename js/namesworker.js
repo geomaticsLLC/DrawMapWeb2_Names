@@ -13,6 +13,7 @@
 //   is therefore "fewer than 5", never 0, and the totals (and so the shares) are of the babies whose
 //   names are in the file.
 
+const ALL_STATES = -2;       // For stat: all the states added together (as in app.js).
 const BOYS = 0, GIRLS = 1;
 const CHUNK = 8 * 1024 * 1024;
 
@@ -190,17 +191,17 @@ function lookup(names) {
 function groupOf(state, sex, year) { return (state * 2 + sex) * idx.numYears + (year - idx.firstYear); }
 
 /**
- * The names (added together as if they were one name) in a state, for a sex and the years y0 to y1:
+ * The names (added together as if they were one name) in a state (or ALL_STATES), for a sex and the years y0 to y1:
  * {count, total, rank}.  The rank is among all the names of that sex there, by their babies over
  * those years (1 = the most popular; equal counts share a rank; 0 when count is 0).
  */
 function stat(ids, state, sex, y0, y1, sums) {
   const result = { count: 0, total: 0, rank: 0 };
-  if (state < 0) return result;
+  if (state < 0 && state !== ALL_STATES) return result;
   const a = Math.max(y0, idx.firstYear), b = Math.min(y1, idx.lastYear);
   if (a > b) return result;
   const { groupStart: gs, recName: rn, recCount: rc } = idx;
-  if (a === b) {                                          // One year: the group's own counts.
+  if (a === b && state >= 0) {                                          // One year: the group's own counts.
     const g = groupOf(state, sex, a);
     result.total = idx.groupTotal[g];
     for (let r = gs[g]; r < gs[g + 1]; r++) if (ids.includes(rn[r])) result.count += rc[r];
@@ -209,11 +210,13 @@ function stat(ids, state, sex, y0, y1, sums) {
     for (let r = gs[g]; r < gs[g + 1]; r++) if (rc[r] > result.count && !ids.includes(rn[r])) result.rank++;
     return result;
   }
-  sums.fill(0);                                           // Several years: add up every name first.
-  for (let y = a; y <= b; y++) {
-    const g = groupOf(state, sex, y);
-    result.total += idx.groupTotal[g];
-    for (let r = gs[g]; r < gs[g + 1]; r++) sums[rn[r]] += rc[r];
+  sums.fill(0);                                           // Several years or states: add up every name first.
+  for (let s = Math.max(0, state); s <= (state < 0 ? idx.states.length - 1 : state); s++) {
+    for (let y = a; y <= b; y++) {
+      const g = groupOf(s, sex, y);
+      result.total += idx.groupTotal[g];
+      for (let r = gs[g]; r < gs[g + 1]; r++) sums[rn[r]] += rc[r];
+    }
   }
   for (const id of ids) { result.count += sums[id]; sums[id] = 0; }
   if (result.count === 0) return result;
@@ -234,8 +237,8 @@ function anyState(ids, sex, y0, y1) {
 
 /** One figure for each year of the file, for the trend chart. */
 function byYear(ids, state, sex) {
-  const out = [];
-  for (let y = idx.firstYear; y <= idx.lastYear; y++) out.push(stat(ids, state, sex, y, y, null));
+  const out = [], sums = state < 0 ? new Float64Array(idx.names.length) : null;
+  for (let y = idx.firstYear; y <= idx.lastYear; y++) out.push(stat(ids, state, sex, y, y, sums));
   return out;
 }
 

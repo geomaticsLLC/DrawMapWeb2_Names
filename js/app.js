@@ -9,9 +9,9 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=5';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=5';
-import { geodeticDistance } from './geo.js?v=5';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=6';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=6';
+import { geodeticDistance } from './geo.js?v=6';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -49,7 +49,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=5', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=6', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -2372,7 +2372,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=5');
+    const m = await import('./testhooks.js?v=6');
     m.install({ openFolder, request, namesRequest, getState, setView, invalidate });
     return;
   }
@@ -2447,8 +2447,10 @@ let nameIds = [], nameTitle = '', nameSex = NAME_GIRLS, nameYear0 = 0, nameYear1
 const NAME_START_FROM = 2000, NAME_START_TO = 2025;    // The years the window opens with the first time (kept within the names file's years).
 let nameLastText = '', nameLastFrom = NAME_START_FROM, nameLastTo = NAME_START_TO, nameFilling = false;
 let nameSeq = 0;                    // Raised with each search, so an older answer is dropped.
+const NAME_ALL_STATES = -2;          // In the chart: all the states added together (as in namesworker.js).
 let nameChart = [];                 // The states in the trend chart: {state, slot, years, parts}.
 let nameChartFollows = false;       // The chart shows the state at the center of the map (no state was clicked yet).
+let nameChartListed = false;        // It shows the state (or All) of a name clicked in the Least or Most popular list: Show replaces it.
 let nameFollowing = false, nameFollowedAt = '';    // Looking up the state at the center; the center last looked up.
 let nameChartHover = -1;            // The year under the mouse on the chart, or -1.
 let nameTipBusy = false, nameTipNext = null;
@@ -2459,7 +2461,7 @@ const namesPending = new Map();
 let namesNextId = 1;
 function namesRequest(type, payload) {
   if (!namesWorker) {
-    namesWorker = new Worker(new URL('./namesworker.js?v=5', import.meta.url), { type: 'module' });
+    namesWorker = new Worker(new URL('./namesworker.js?v=6', import.meta.url), { type: 'module' });
     namesWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'progress') { ui.progress.value = m.percent; return; }
@@ -2607,16 +2609,16 @@ function setNameYearRange(win) {
   putNameYears(nameLastFrom, nameLastTo);
 }
 
-/** Show the name in the window on the map.  asked: the Show button (fromList: a name chosen in the Least or Most popular
- *  list, which keeps the keyboard); otherwise a setting changed, which only matters once a name is shown. */
-async function findName(asked, fromList = false) {
+/** Show the name in the window on the map.  asked: the Show button (listPlace: a name chosen in the Least or Most popular
+ *  list, which keeps the keyboard, and the state the list is for or NAME_ALL_STATES); otherwise a setting changed, which only matters once a name is shown. */
+async function findName(asked, listPlace = null) {
   if (nameFilling || !nameIdx || (!asked && !namesOn)) return;
   const problem = await setName(asked ? $('fnText').value : nameTitle, $('fnGirls').checked ? NAME_GIRLS : NAME_BOYS,
     nameYearIn($('fnFrom'), nameLastFrom), nameYearIn($('fnTo'), nameLastTo), $('fnShow').selectedIndex);
   if (problem === null) return;                              // A newer search came meanwhile.
-  if (asked && !fromList) $('fnText').select();
+  if (asked && listPlace === null) $('fnText').select();
   $('fnInfo').textContent = problem || await nameSummary();
-  if (!problem && asked) startNameChart();
+  if (!problem && asked) { if (listPlace === null) startNameChart(); else startListedChart(listPlace); }
   if (!problem) showPrompt('First Name: point at a state for its figures; click it for its trend chart.  Esc ends it.');
 }
 
@@ -2798,11 +2800,34 @@ async function nameSeriesOf(state) {
 
 /** Show was pressed: the chart opens with the state at the center of the map (unless states were already clicked). */
 function startNameChart() {
-  if (nameChart.length > 0 && !nameChartFollows) return;
+  if (nameChart.length > 0 && !nameChartFollows && !nameChartListed) return;
   nameChartFollows = true;
+  nameChartListed = false;
   nameFollowedAt = '';
   followMapCenter();
 }
+
+/** A name was clicked in the Least or Most popular list: the chart shows the list's state (or NAME_ALL_STATES), so its count
+ *  is the one in the list.  With that in the chart already, the chart stays as it is (the name changed in it). */
+async function startListedChart(state) {
+  if (nameChart.some((s) => s.state === state)) return;
+  nameChartFollows = false;
+  const ids = nameIds, f = await stateFeatureAt(centerLon, centerLat);
+  if (ids !== nameIds || !namesOn) return;                   // Another name was chosen meanwhile.
+  if (f >= 0 && nameStateOf[f] === state) {                  // The state at the center: as after Show.
+    nameChart = [];
+    startNameChart();
+    return;
+  }
+  const s = await nameSeriesOf(state);
+  if (!s) return;
+  nameChart = [s];
+  nameChartListed = true;
+  openNameChart();
+  updateNameChart();
+}
+
+function nameStateText(state) { return state === NAME_ALL_STATES ? 'All' : nameIdx.states[state]; }
 
 /** The map moved, or a name was shown: the chart changes to the state now at the center of the map.
  *  Where there is no state (the sea, Canada) it keeps the last one. */
@@ -2837,7 +2862,7 @@ async function nameClick(p) {
   const state = nameStateOf[f];
   const at = nameChart.findIndex((s) => s.state === state);
   const keepIt = nameChartFollows && nameChart.length === 1 && at === 0;
-  nameChartFollows = false;                                  // The states in the chart are now the ones clicked.
+  nameChartFollows = nameChartListed = false;                // The states in the chart are now the ones clicked.
   let problem = '';
   if (keepIt) {
     // The state the chart opened with: a click keeps it there.
@@ -2860,7 +2885,7 @@ function nameChartText() {
   const what = nameMeasureText();
   return `${nameTitle}, ${nameSexWord()}: ${what[0].toLowerCase()}${what.slice(1)}, by year\n` +
     (nameChartFollows ? "Follows the state at the map's center.  Click states to compare them."
-      : 'Click a state to add it, or again to take it off.  A gap: fewer than 5 babies.');
+      : (nameChart.some((s) => s.state === NAME_ALL_STATES) ? 'All: the states added together.  ' : '') + 'Click a state to add it, or again to take it off.  A gap: fewer than 5 babies.');
 }
 
 function openNameChart() {
@@ -2913,8 +2938,9 @@ function drawNameStates() {
 }
 
 /** The babies of a state in the years shown on the map ("<5": too few in every year to be in the file). */
-function nameKeyCount(state) {
-  const n = nameStats[state].count;
+function nameKeyCount(s) {
+  const n = s.state !== NAME_ALL_STATES ? nameStats[s.state].count
+    : s.years.slice(nameYear0 - nameIdx.firstYear, nameYear1 - nameIdx.firstYear + 1).reduce((sum, y) => sum + y.count, 0);
   return n > 0 ? nameNum(n, 0) : '<5';
 }
 
@@ -2928,7 +2954,7 @@ function nameChartFrame(c, g, textH) {
   const keys = [];
   let keyX = 0, keyLine = 0;
   for (const s of nameChart) {
-    const text = `${nameIdx.states[s.state]} (${nameKeyCount(s.state)})`, w = 21 * u + g.measureText(text).width;
+    const text = `${nameStateText(s.state)} (${nameKeyCount(s)})`, w = 21 * u + g.measureText(text).width;
     if (keyX > 0 && keyX + w > c.width - 66 * u) { keyX = 0; keyLine++; }
     keys.push({ s, text, x: keyX, line: keyLine });
     keyX += w + 16 * u;
@@ -3043,7 +3069,7 @@ function drawNameChartEnds(g, fr, textH) {
     g.fillStyle = NAME_SERIES_COLORS[e.s.slot];
     g.beginPath(); g.arc(P.right + 6.5 * u, ys[i] + textH / 2, 2.5 * u, 0, 2 * Math.PI); g.fill();
     g.fillStyle = NAME_INK;
-    g.fillText(nameIdx.states[e.s.state], P.right + 11 * u, ys[i]);
+    g.fillText(nameStateText(e.s.state), P.right + 11 * u, ys[i]);
   });
 }
 
@@ -3056,7 +3082,7 @@ function drawNameChartYear(g, fr, width, textH) {
   const rows = [{ text: String(nameChartHover), slot: -1 }];
   for (const s of nameChart) {
     const st = s.years[nameChartHover - nameIdx.firstYear];
-    let t = nameIdx.states[s.state] + '  ';
+    let t = nameStateText(s.state) + '  ';
     if (st.total === 0) t += 'no data';
     else if (st.count === 0) t += 'fewer than 5';
     else {
@@ -3105,7 +3131,7 @@ function saveNameCsv() {
   const q = (t) => (/[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t);
   for (const ser of nameChart) {
     ser.years.forEach((st, i) => {
-      s += `${q(nameTitle)},${nameSex === NAME_GIRLS ? 'F' : 'M'},${nameIdx.states[ser.state]},${nameIdx.firstYear + i}`;
+      s += `${q(nameTitle)},${nameSex === NAME_GIRLS ? 'F' : 'M'},${nameStateText(ser.state)},${nameIdx.firstYear + i}`;
       s += st.count === 0 ? ',,,\r\n' : `,${st.count},${namePer10000(st).toFixed(4)},${st.rank}\r\n`;
     });
   }
@@ -3307,7 +3333,7 @@ async function showListedName(name) {
   $('fnText').value = name;
   $($('nlGirls').checked ? 'fnGirls' : 'fnBoys').checked = true;
   if (nameListOpen()) $('nlList').focus();
-  await findName(true, true);
+  await findName(true, $('nlPlace').selectedIndex > 0 ? $('nlPlace').selectedIndex - 1 : NAME_ALL_STATES);
 }
 
 /** The arrow keys, Page Up/Down, Home and End choose a row; letters go to the next name that starts with them. */
@@ -3349,7 +3375,7 @@ new ResizeObserver(() => { if (nameListOpen()) drawNameList(); }).observe($('nlL
 function getState() {
   return { cfg, data, zoomFactor, centerLon, centerLat, W, H, dpr, mapImageView, renderBusy, symbols: cfg ? symbolsForWorker() : null,
     toScreen: (lon, lat) => toScreen(lon, lat),
-    names: { on: namesOn, title: nameTitle, sex: nameSex, years: [nameYear0, nameYear1], chart: nameChart.map((s) => nameIdx.states[s.state]), follows: nameChartFollows, list: nameListRows, idx: nameIdx } };
+    names: { on: namesOn, title: nameTitle, sex: nameSex, years: [nameYear0, nameYear1], chart: nameChart.map((s) => nameStateText(s.state)), keyCounts: nameChart.map(nameKeyCount), follows: nameChartFollows, list: nameListRows, idx: nameIdx } };
 }
 function setView(z, lon, lat) {
   if (lon !== undefined) { centerLon = lon; centerLat = lat; }
