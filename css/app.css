@@ -223,8 +223,8 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 #fnPanel .fnRow > label:first-child, #fnPanel .fnLabel { width: 64px; flex: none; }
 #fnPanel #fnText { flex: 1; font: inherit; }
 /* The year boxes, just wide enough for a year: without the small arrows (the arrow keys step them). */
-#fnPanel input[type=number], #nlPanel input[type=number] { width: 38px; box-sizing: border-box; padding: 1px 2px; font: inherit; text-align: center; appearance: textfield; -moz-appearance: textfield; }
-#fnPanel input[type=number]::-webkit-inner-spin-button, #nlPanel input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+#fnPanel input[type=number], #nlPanel input[type=number], #cpPanel input[type=number] { width: 38px; box-sizing: border-box; padding: 1px 2px; font: inherit; text-align: center; appearance: textfield; -moz-appearance: textfield; }
+#fnPanel input[type=number]::-webkit-inner-spin-button, #nlPanel input[type=number]::-webkit-inner-spin-button, #cpPanel input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 #fnPanel select { font: inherit; }
 #fnInfo { margin: 6px 0 0; min-height: 2.6em; white-space: pre-wrap; }
 #fnChartPanel { width: 640px; height: 324px; min-width: 380px; min-height: 230px; resize: both; overflow: hidden; }   /* Drag its lower right corner to resize it. */
@@ -241,7 +241,7 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 /* Least popular and Most popular: the list (its rows are placed by app.js, LIST_ROW_PX high). */
 #nlPanel { width: 230px; height: 388px; min-width: 200px; min-height: 220px; resize: both; overflow: hidden; }
 #nlPanel .nlChoices { display: flex; align-items: center; gap: 8px; padding: 6px 8px 2px; }
-#nlPlace { font: inherit; width: 48px; }
+#nlPlace, #cpPlace { font: inherit; width: 48px; }
 #nlInfo { padding: 2px 10px 4px; }
 #nlPanel .nlSorts { display: flex; }
 #nlPanel .nlSorts button { flex: 3; font: inherit; padding: 3px 10px; text-align: left; background: #f0f0f0; border: 1px solid #ccc; border-bottom: 0; cursor: pointer; }
@@ -256,3 +256,11 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 .nlRow.selected { background: #cce4f7; }
 #nlNote { padding: 4px 10px 2px; font-size: 0.88em; }
 #nlPanel .mkButtons { border-top: 0; }
+
+/* Compare names. */
+#cpPanel { width: 580px; height: 380px; min-width: 400px; min-height: 290px; resize: both; overflow: hidden; }
+#cpPanel .cpRow { display: flex; align-items: center; gap: 8px; padding: 6px 10px 0; }
+#cpPanel .cpRow input[type=text] { font: inherit; width: 150px; min-width: 60px; }
+#cpPanel .cpYears { margin-left: 10px; }
+#cpInfo { padding: 6px 10px 4px; white-space: pre-wrap; font-size: 0.92em; }
+#cpCanvas { display: block; width: 100%; flex: 1 1 0; min-height: 0; touch-action: none; cursor: crosshair; border-top: 1px solid #ccc; }

@@ -9,9 +9,9 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=6';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=6';
-import { geodeticDistance } from './geo.js?v=6';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=7';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=7';
+import { geodeticDistance } from './geo.js?v=7';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -43,13 +43,13 @@ const ui = {
   tools: $('btnTools'), toolsMenu: $('toolsMenu'),
   pans: [...document.querySelectorAll('[data-pan]')],
   prompt: $('prompt'), start: $('startPanel'),
-  firstName: $('btnName'), least: $('btnLeast'), most: $('btnMost'),
+  firstName: $('btnName'), least: $('btnLeast'), most: $('btnMost'), compare: $('btnCompare'),
   status: $('statusText'), progress: $('progress'), coords: $('coordText'),
   rotate: $('btnRotate'), rotateDeg: $('rotateDeg'), rotateBox: $('rotateBox'),
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=6', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=7', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -381,7 +381,7 @@ function setZoom(z) {
   ui.zoomIn.disabled = !(loaded && zoomFactor < MAX_ZOOM);
   ui.zoomOut.disabled = !(loaded && zoomFactor > MIN_ZOOM);
   for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.bookmarks, ...ui.pans]) b.disabled = !loaded;
-  for (const b of [ui.firstName, ui.least, ui.most]) b.disabled = !loaded || nameLayer < 0;   // They need LAYERn_NAMES_FILE.
+  for (const b of [ui.firstName, ui.least, ui.most, ui.compare]) b.disabled = !loaded || nameLayer < 0;   // They need LAYERn_NAMES_FILE.
   recordView();
   updateHistoryButtons();
   if (loaded) computeTransform(W, H);
@@ -1417,7 +1417,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || document.querySelector('dialog[open]:modal')) return;   // A modal box handles its own Esc.
   if (!ui.toolsMenu.hidden) closeToolsMenu();
   else if (rotateMode) setRotateMode(false);
-  else if (toolWin || nameListOpen()) { closeToolWin(); closeNameList(); }   // First Name, Bookmarks; Least or Most popular.
+  else if (toolWin || nameListOpen() || compareOpen()) { closeToolWin(); closeNameList(); closeCompare(); }   // First Name, Bookmarks; Least or Most popular; Compare names.
   else if (idMode) setIdMode(false);
   else if (zoomWindowMode) setZoomWindowMode(false);
   else if (dragMode) setDragMode(false);
@@ -2372,7 +2372,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=6');
+    const m = await import('./testhooks.js?v=7');
     m.install({ openFolder, request, namesRequest, getState, setView, invalidate });
     return;
   }
@@ -2452,7 +2452,6 @@ let nameChart = [];                 // The states in the trend chart: {state, sl
 let nameChartFollows = false;       // The chart shows the state at the center of the map (no state was clicked yet).
 let nameChartListed = false;        // It shows the state (or All) of a name clicked in the Least or Most popular list: Show replaces it.
 let nameFollowing = false, nameFollowedAt = '';    // Looking up the state at the center; the center last looked up.
-let nameChartHover = -1;            // The year under the mouse on the chart, or -1.
 let nameTipBusy = false, nameTipNext = null;
 
 // ---- The names worker ----
@@ -2461,7 +2460,7 @@ const namesPending = new Map();
 let namesNextId = 1;
 function namesRequest(type, payload) {
   if (!namesWorker) {
-    namesWorker = new Worker(new URL('./namesworker.js?v=6', import.meta.url), { type: 'module' });
+    namesWorker = new Worker(new URL('./namesworker.js?v=7', import.meta.url), { type: 'module' });
     namesWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'progress') { ui.progress.value = m.percent; return; }
@@ -2487,11 +2486,13 @@ function setupNames() {
   ui.firstName.title = why || 'Shade the states by how popular a first name is; point at a state for its figures, click it for its trend';
   ui.least.title = why || 'List the names and their number of babies, the fewest first';
   ui.most.title = why || 'List the names and their number of babies, the most first';
+  ui.compare.title = why || "Compare two girls' or two boys' names, year by year";
 }
 
 /** A new folder: First Name starts again (the names file is read again if it is another one). */
 function resetNames() {
   if (toolWin && toolWin.button === ui.firstName) closeToolWin();
+  closeCompare();
   closeNameList();
   clearNames();
   nameIdx = null;
@@ -2575,8 +2576,8 @@ function nameYearTyped(win, first) {
   if (/^\d{4}$/.test(v) && Number(v) >= nameIdx.firstYear && Number(v) <= nameIdx.lastYear) nameYearChanged(win, first);
 }
 
-/** A year was changed in the First Name window (win 'fn') or in the Least or Most popular list ('nl'): the years are
- *  kept in order, and the same in both.  While both are the same year, the first year takes the second along. */
+/** A year was changed in the First Name window (win 'fn'), in the Least or Most popular list ('nl') or in Compare names ('cp'): the years are
+ *  kept in order, and the same in all of them.  While both are the same year, the first year takes the second along. */
 function nameYearChanged(win, first) {
   if (nameFilling) return;
   let from = nameYearIn($(win + 'From'), nameLastFrom), to = nameYearIn($(win + 'To'), nameLastTo);
@@ -2588,11 +2589,12 @@ function nameYearChanged(win, first) {
   nameLastTo = to;
   findName(false);
   updateNameList();
+  showCompared();
 }
 
 /** Put the years in the First Name window and in the list. */
 function putNameYears(from, to) {
-  for (const win of ['fn', 'nl']) {
+  for (const win of ['fn', 'nl', 'cp']) {
     for (const [id, year] of [[win + 'From', from], [win + 'To', to]]) if ($(id).value !== String(year)) $(id).value = year;
   }
 }
@@ -2651,7 +2653,7 @@ async function setName(text, sex, y0, y1, show) {
   return '';
 }
 
-function nameValue(st) { return nameShow === NAME_RANK ? st.rank : nameShow === NAME_COUNT ? st.count : (st.total > 0 ? st.count * 10000 / st.total : 0); }
+function nameValue(st, show = nameShow) { return show === NAME_RANK ? st.rank : show === NAME_COUNT ? st.count : (st.total > 0 ? st.count * 10000 / st.total : 0); }
 function nameSexWord() { return nameSex === NAME_GIRLS ? 'girls' : 'boys'; }
 function nameYearsText() { return String(nameYear0) + (nameYear1 > nameYear0 ? '-' + nameYear1 : ''); }
 function nameMeasureText() { return nameShow === NAME_RANK ? 'Rank among ' + nameSexWord() : nameShow === NAME_COUNT ? 'Number of babies' : 'Babies per 10,000 ' + nameSexWord(); }
@@ -2900,9 +2902,9 @@ function openNameChart() {
 function closeNameChart() {
   $('fnChartPanel').hidden = true;
   nameChartFollows = false;           // Closed: it stays closed until the next Show.
-  if (!nameChart.length && nameChartHover < 0) return;
+  if (!nameChart.length && trendView.hover < 0) return;
   nameChart = [];                     // The outlines on the map go too.
-  nameChartHover = -1;
+  trendView.hover = -1;
   invalidate();
 }
 
@@ -2937,24 +2939,34 @@ function drawNameStates() {
   ctx.restore();
 }
 
-/** The babies of a state in the years shown on the map ("<5": too few in every year to be in the file). */
-function nameKeyCount(s) {
-  const n = s.state !== NAME_ALL_STATES ? nameStats[s.state].count
-    : s.years.slice(nameYear0 - nameIdx.firstYear, nameYear1 - nameIdx.firstYear + 1).reduce((sum, y) => sum + y.count, 0);
+/** The charts on the screen: what the drawing below needs to know of each.  series: {state, slot, years, title (Compare names: the line's
+ *  name)}; y0, y1: the years in the pale band, and of the counts in the key; hover: the year under the mouse, or -1. */
+const trendView = {
+  canvas: $('fnChartCanvas'), emptyText: 'Click a state on the map.', hover: -1,
+  get open() { return !$('fnChartPanel').hidden; }, get series() { return nameChart; }, get show() { return nameShow; }, get y0() { return nameYear0; }, get y1() { return nameYear1; },
+};
+function seriesText(s) { return s.title ?? nameStateText(s.state); }
+/** The same, short enough for the right edge of the chart. */
+function seriesShortText(s) { const t = seriesText(s); return t.length > 14 ? t.slice(0, 13) + '…' : t; }
+function seriesCount(s, y0, y1) { return s.years.slice(y0 - nameIdx.firstYear, y1 - nameIdx.firstYear + 1).reduce((sum, y) => sum + y.count, 0); }
+
+/** The babies of a line in the chart's years ("<5": too few in every year to be in the file). */
+function nameKeyCount(s, view = trendView) {
+  const n = seriesCount(s, view.y0, view.y1);
   return n > 0 ? nameNum(n, 0) : '<5';
 }
 
 /** The chart's frame: plot area (device pixels), scales and number format. */
-function nameChartFrame(c, g, textH) {
+function nameChartFrame(view, c, g, textH) {
   const y0 = nameIdx.firstYear, y1 = nameIdx.lastYear, u = dpr;
-  const values = nameChart.flatMap((s) => s.years.filter((st) => st.count > 0).map(nameValue));
-  const isRank = nameShow === NAME_RANK;
+  const values = view.series.flatMap((s) => s.years.filter((st) => st.count > 0).map((st) => nameValue(st, view.show)));
+  const isRank = view.show === NAME_RANK;
   const most = values.length ? Math.max(...values) : 1;
   // The key: each state with its babies in the years shown on the map, on a second line where they do not fit on one.
   const keys = [];
   let keyX = 0, keyLine = 0;
-  for (const s of nameChart) {
-    const text = `${nameStateText(s.state)} (${nameKeyCount(s)})`, w = 21 * u + g.measureText(text).width;
+  for (const s of view.series) {
+    const text = `${seriesText(s)} (${nameKeyCount(s, view)})`, w = 21 * u + g.measureText(text).width;
     if (keyX > 0 && keyX + w > c.width - 66 * u) { keyX = 0; keyLine++; }
     keys.push({ s, text, x: keyX, line: keyLine });
     keyX += w + 16 * u;
@@ -2962,11 +2974,11 @@ function nameChartFrame(c, g, textH) {
   const keyH = (keyLine + 1) * textH;
   const rows = Math.max(2, Math.min(5, Math.floor((c.height - keyH - textH - 28 * u) / (textH * 1.5))));   // Fewer grid lines in a low window, so their numbers do not touch.
   let stepV = niceStep(most, rows);
-  if (nameShow !== NAME_SHARE) stepV = Math.max(1, stepV);
+  if (view.show !== NAME_SHARE) stepV = Math.max(1, stepV);
   const topV = Math.max(stepV, Math.ceil(most / stepV - 1e-9) * stepV);
-  const dec = nameShow !== NAME_SHARE || stepV >= 1 ? 0 : stepV >= 0.1 ? 1 : stepV >= 0.01 ? 2 : 3;
+  const dec = view.show !== NAME_SHARE || stepV >= 1 ? 0 : stepV >= 0.1 ? 1 : stepV >= 0.01 ? 2 : 3;
   const left = g.measureText(nameNum(topV, dec)).width + 14 * u;
-  const top = keyH + 16 * u, right = g.measureText('WW').width + 18 * u, bottom = textH + 12 * u;
+  const top = keyH + 16 * u, right = Math.max(...['WW', ...view.series.map(seriesShortText)].map((s) => g.measureText(s).width)) + 18 * u, bottom = textH + 12 * u;
   const plot = { left, top, width: Math.max(10, c.width - left - right), height: Math.max(10, c.height - top - bottom) };
   plot.right = plot.left + plot.width; plot.bottom = plot.top + plot.height;
   return {
@@ -2984,21 +2996,21 @@ function nameChartContext(c) {
   return { g, textH: fontPx * 1.25 * dpr };
 }
 
-function drawNameChart() {
-  const c = $('fnChartCanvas');
-  if ($('fnChartPanel').hidden || !nameIdx) return;
+function drawNameChart(view = trendView) {
+  const c = view.canvas;
+  if (!view.open || !nameIdx) return;
   const d = window.devicePixelRatio || 1;
   c.width = Math.max(1, Math.round(c.clientWidth * d));
   c.height = Math.max(1, Math.round(c.clientHeight * d));
   const { g, textH } = nameChartContext(c), u = dpr;
   g.fillStyle = '#fff';
   g.fillRect(0, 0, c.width, c.height);
-  if (!nameChart.length) {
+  if (!view.series.length) {
     g.fillStyle = 'dimgray';
-    g.fillText('Click a state on the map.', 10 * u, 10 * u);
+    g.fillText(view.emptyText, 10 * u, 10 * u);
     return;
   }
-  const fr = nameChartFrame(c, g, textH), P = fr.plot;
+  const fr = nameChartFrame(view, c, g, textH), P = fr.plot;
   const line = (x0, y0, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
   // The key: a short line and the state, across the top.
   for (const k of fr.keys) {
@@ -3010,8 +3022,8 @@ function drawNameChart() {
     g.fillText(k.text, kx + 21 * u, ky);
   }
   // The years searched (a band), the value lines and their labels, the year axis.
-  const b0 = Math.max(P.left, fr.px(nameYear0 - 0.5)), b1 = Math.min(P.right, fr.px(nameYear1 + 0.5));
-  if (nameYear0 > fr.y0 || nameYear1 < fr.y1) { g.fillStyle = '#F0F0F0'; g.fillRect(b0, P.top, Math.max(2 * u, b1 - b0), P.height); }
+  const b0 = Math.max(P.left, fr.px(view.y0 - 0.5)), b1 = Math.min(P.right, fr.px(view.y1 + 0.5));
+  if (view.y0 > fr.y0 || view.y1 < fr.y1) { g.fillStyle = '#F0F0F0'; g.fillRect(b0, P.top, Math.max(2 * u, b1 - b0), P.height); }
   g.lineWidth = 1;
   for (let k = 0; k <= Math.round(fr.topV / fr.stepV); k++) {
     const v = fr.isRank && k === 0 ? 1 : k * fr.stepV;
@@ -3036,28 +3048,28 @@ function drawNameChart() {
   // The lines, with a gap where the name has no figure (fewer than 5 that year).
   g.lineJoin = 'round';
   g.lineCap = 'round';
-  for (const s of nameChart) {
+  for (const s of view.series) {
     g.strokeStyle = g.fillStyle = NAME_SERIES_COLORS[s.slot];
     g.lineWidth = 2 * u;
     let run = [];
     for (let i = 0; i <= s.years.length; i++) {
-      if (i < s.years.length && s.years[i].count > 0) { run.push([fr.px(fr.y0 + i), fr.py(nameValue(s.years[i]))]); continue; }
+      if (i < s.years.length && s.years[i].count > 0) { run.push([fr.px(fr.y0 + i), fr.py(nameValue(s.years[i], view.show))]); continue; }
       if (run.length > 1) { g.beginPath(); g.moveTo(run[0][0], run[0][1]); for (const q of run.slice(1)) g.lineTo(q[0], q[1]); g.stroke(); }
       if (run.length === 1) { g.beginPath(); g.arc(run[0][0], run[0][1], 2.5 * u, 0, 2 * Math.PI); g.fill(); }
       run = [];
     }
   }
-  drawNameChartEnds(g, fr, textH);
-  if (nameChartHover >= fr.y0 && nameChartHover <= fr.y1) drawNameChartYear(g, fr, c.width, textH);
+  drawNameChartEnds(view, g, fr, textH);
+  if (view.hover >= fr.y0 && view.hover <= fr.y1) drawNameChartYear(view, g, fr, c.width, textH);
 }
 
 /** The state at the right end of each line that reaches the last years, moved apart so they do not overlap. */
-function drawNameChartEnds(g, fr, textH) {
+function drawNameChartEnds(view, g, fr, textH) {
   const u = dpr, P = fr.plot, ends = [];
-  for (const s of nameChart) {
+  for (const s of view.series) {
     let last = -1;
     for (let i = s.years.length - 1; i >= 0; i--) if (s.years[i].count > 0) { last = i; break; }
-    if (last >= 0 && last >= s.years.length - 3) ends.push({ s, y: fr.py(nameValue(s.years[last])) - textH / 2 });
+    if (last >= 0 && last >= s.years.length - 3) ends.push({ s, y: fr.py(nameValue(s.years[last], view.show)) - textH / 2 });
   }
   if (!ends.length) return;
   ends.sort((a, b) => a.y - b.y);
@@ -3069,25 +3081,25 @@ function drawNameChartEnds(g, fr, textH) {
     g.fillStyle = NAME_SERIES_COLORS[e.s.slot];
     g.beginPath(); g.arc(P.right + 6.5 * u, ys[i] + textH / 2, 2.5 * u, 0, 2 * Math.PI); g.fill();
     g.fillStyle = NAME_INK;
-    g.fillText(nameStateText(e.s.state), P.right + 11 * u, ys[i]);
+    g.fillText(seriesShortText(e.s), P.right + 11 * u, ys[i]);
   });
 }
 
 /** The mouse on the chart: a line at its year, a dot on each line, and the year's figures in a box. */
-function drawNameChartYear(g, fr, width, textH) {
-  const u = dpr, P = fr.plot, hx = Math.round(fr.px(nameChartHover)) + 0.5;
+function drawNameChartYear(view, g, fr, width, textH) {
+  const u = dpr, P = fr.plot, hx = Math.round(fr.px(view.hover)) + 0.5;
   g.strokeStyle = 'rgb(120,120,120)';
   g.lineWidth = 1;
   g.beginPath(); g.moveTo(hx, P.top); g.lineTo(hx, P.bottom); g.stroke();
-  const rows = [{ text: String(nameChartHover), slot: -1 }];
-  for (const s of nameChart) {
-    const st = s.years[nameChartHover - nameIdx.firstYear];
-    let t = nameStateText(s.state) + '  ';
+  const rows = [{ text: String(view.hover), slot: -1 }];
+  for (const s of view.series) {
+    const st = s.years[view.hover - nameIdx.firstYear];
+    let t = seriesText(s) + '  ';
     if (st.total === 0) t += 'no data';
     else if (st.count === 0) t += 'fewer than 5';
     else {
-      t += nameShow === NAME_SHARE ? nameShareText(namePer10000(st)) : nameNum(nameValue(st), 0);
-      const cy = fr.py(nameValue(st));
+      t += view.show === NAME_SHARE ? nameShareText(namePer10000(st)) : nameNum(nameValue(st, view.show), 0);
+      const cy = fr.py(nameValue(st, view.show));
       g.fillStyle = '#fff'; g.beginPath(); g.arc(hx, cy, 6 * u, 0, 2 * Math.PI); g.fill();
       g.fillStyle = NAME_SERIES_COLORS[s.slot]; g.beginPath(); g.arc(hx, cy, 4 * u, 0, 2 * Math.PI); g.fill();
     }
@@ -3112,16 +3124,16 @@ function drawNameChartYear(g, fr, width, textH) {
   });
 }
 
-function nameChartPointer(e) {
-  if (!nameChart.length || !nameIdx) return;
-  const c = $('fnChartCanvas'), r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+function nameChartPointer(view, e) {
+  if (!view.series.length || !nameIdx) return;
+  const c = view.canvas, r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1;
   const { g, textH } = nameChartContext(c);
-  const fr = nameChartFrame(c, g, textH), x = (e.clientX - r.left) * d, span = fr.y1 - fr.y0;
+  const fr = nameChartFrame(view, c, g, textH), x = (e.clientX - r.left) * d, span = fr.y1 - fr.y0;
   const year = x < fr.plot.left - 4 * dpr || x > fr.plot.right + 4 * dpr ? -1
     : fr.y0 + Math.max(0, Math.min(span, Math.round((x - fr.plot.left) / fr.plot.width * span)));
-  if (year === nameChartHover) return;
-  nameChartHover = year;
-  drawNameChart();
+  if (year === view.hover) return;
+  view.hover = year;
+  drawNameChart(view);
 }
 
 /** Save CSV: every year of each state in the chart, as a download. */
@@ -3150,7 +3162,7 @@ $('fnText').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { e
 for (const id of ['fnFrom', 'fnTo', 'fnShow', 'fnGirls', 'fnBoys']) $(id).addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); closeToolWin(); } });
 $('fnGirls').onchange = $('fnBoys').onchange = () => findName(false);
 $('fnShow').onchange = () => findName(false);
-for (const win of ['fn', 'nl']) {
+for (const win of ['fn', 'nl', 'cp']) {
   $(win + 'From').oninput = () => nameYearTyped(win, true);
   $(win + 'To').oninput = () => nameYearTyped(win, false);
   $(win + 'From').onchange = () => nameYearChanged(win, true);
@@ -3158,10 +3170,10 @@ for (const win of ['fn', 'nl']) {
 }
 $('fnCancel').onclick = closeToolWin;
 $('fnClose').onclick = closeToolWin;
-$('fnChartCanvas').addEventListener('pointermove', nameChartPointer);
-$('fnChartCanvas').addEventListener('pointerdown', nameChartPointer);
-$('fnChartCanvas').addEventListener('pointerleave', () => { if (nameChartHover >= 0) { nameChartHover = -1; drawNameChart(); } });
-$('fnChartClear').onclick = () => { nameChartFollows = false; nameChart = []; nameChartHover = -1; updateNameChart(); };
+$('fnChartCanvas').addEventListener('pointermove', (e) => nameChartPointer(trendView, e));
+$('fnChartCanvas').addEventListener('pointerdown', (e) => nameChartPointer(trendView, e));
+$('fnChartCanvas').addEventListener('pointerleave', () => { if (trendView.hover >= 0) { trendView.hover = -1; drawNameChart(); } });
+$('fnChartClear').onclick = () => { nameChartFollows = false; nameChart = []; trendView.hover = -1; updateNameChart(); };
 $('fnChartSave').onclick = saveNameCsv;
 $('fnChartCancel').onclick = $('fnChartClose').onclick = () => { closeNameChart(); canvas.focus(); };
 new ResizeObserver(() => drawNameChart()).observe($('fnChartCanvas'));
@@ -3371,11 +3383,126 @@ $('nlList').addEventListener('scroll', drawNameList);
 $('nlRows').addEventListener('click', (e) => { const row = e.target.closest('.nlRow'); if (row) { $('nlList').focus(); chooseListedName(Number(row.dataset.i)); } });
 new ResizeObserver(() => { if (nameListOpen()) drawNameList(); }).observe($('nlList'));
 
+// ======================================================================================
+// Compare names: two girls' or two boys' names in one chart (as MainForm.NamesCompare.vb).
+//   Type two names (spellings joined with + are added together) and press Compare: the chart has a line for each, and
+//   the key each name's babies in the years chosen.  The state is the one at the center of the map at first (All where there
+//   is none).  Girls or Boys and the state change the chart at once; so do the years, which are the same as in the First
+//   Name window and in the lists.  The map does not change.  The same button again, Cancel or Esc closes the window.
+let compareAsked = null;            // The names Compare was pressed for: [text, text].
+let compareSeq = 0;                 // Raised with each search and on closing, so an older answer is dropped.
+const compareView = {
+  canvas: $('cpCanvas'), emptyText: 'Type two names and press Compare.', hover: -1, series: [], show: NAME_COUNT,
+  get open() { return compareOpen(); }, get y0() { return currentNameYears()[0]; }, get y1() { return currentNameYears()[1]; },
+};
+
+function compareOpen() { return !$('cpPanel').hidden; }
+
+async function toggleCompare() {
+  if (!data || nameLayer < 0) return;
+  if (compareOpen()) { closeCompare(); return; }             // The same button again closes it.
+  const panel = $('cpPanel'), place = $('cpPlace'), seq = ++compareSeq;
+  $(nameSex === NAME_GIRLS ? 'cpGirls' : 'cpBoys').checked = true;
+  if (!$('cpA').value && namesOn) $('cpA').value = nameTitle;       // The name on the map now.
+  place.replaceChildren();
+  place.disabled = $('cpFrom').disabled = $('cpTo').disabled = $('cpGo').disabled = true;
+  $('cpFrom').value = nameLastFrom;
+  $('cpTo').value = nameLastTo;
+  $('cpInfo').textContent = 'Reading the names file...';
+  panel.hidden = false;
+  ui.compare.setAttribute('aria-pressed', 'true');
+  if (!panelPos.cpPanel) {                                   // The first time: beside the buttons, or beside the open list.
+    const r = (nameListOpen() ? $('nlPanel') : $('nameButtons')).getBoundingClientRect();
+    panelPos.cpPanel = { x: r.right + 8, y: r.top };
+  }
+  placePanel(panel);
+  $($('cpA').value && !$('cpB').value ? 'cpB' : 'cpA').focus();
+  if (!(await readNames())) { if (seq === compareSeq) closeCompare(); return; }
+  if (seq !== compareSeq) return;                            // Closed meanwhile.
+  const f = await stateFeatureAt(centerLon, centerLat);
+  if (seq !== compareSeq) return;
+  place.append(...['All', ...nameIdx.states].map((t) => new Option(t, t)));
+  place.selectedIndex = f >= 0 ? nameStateOf[f] + 1 : 0;
+  place.disabled = $('cpGo').disabled = false;
+  setNameYearRange('cp');
+  $('cpInfo').textContent = 'Join spellings with + to add them together.';
+  drawNameChart(compareView);
+}
+
+function closeCompare() {
+  compareSeq++;
+  compareAsked = null;
+  compareView.series = [];
+  compareView.hover = -1;
+  if (!compareOpen()) return;
+  $('cpPanel').hidden = true;
+  ui.compare.setAttribute('aria-pressed', 'false');
+  canvas.focus();
+}
+
+/** Put the two names in the chart.  asked: the Compare button; otherwise a setting changed, which only matters once names are compared. */
+async function compareNames(asked) {
+  if (!compareOpen() || !nameIdx || $('cpPlace').disabled) return;
+  if (asked) compareAsked = [$('cpA').value, $('cpB').value];
+  if (!compareAsked) return;
+  const seq = ++compareSeq, state = $('cpPlace').selectedIndex > 0 ? $('cpPlace').selectedIndex - 1 : NAME_ALL_STATES;
+  const sex = $('cpGirls').checked ? NAME_GIRLS : NAME_BOYS;
+  const looks = await Promise.all(compareAsked.map((t) => namesRequest('lookup', { names: t.split(/[+,]/).map((s) => s.trim()).filter(Boolean) })));
+  if (seq !== compareSeq) return;
+  const unknown = looks.flatMap((l) => l.unknown), same = (a, b) => a.length === b.length && a.every((i) => b.includes(i));
+  const problem = unknown.length ? `Not in the names file: ${unknown.join(', ')}.  It has only names given to 5 or more babies in a state in one year.`
+    : looks.some((l) => !l.ids.length) ? 'Type two names.' : same(looks[0].ids, looks[1].ids) ? 'Type two different names.' : '';
+  if (problem) {
+    compareAsked = null;
+    compareView.series = [];
+    $('cpInfo').textContent = problem;
+    drawNameChart(compareView);
+    return;
+  }
+  const years = await Promise.all(looks.map((l) => namesRequest('years', { ids: l.ids, state, sex })));
+  if (seq !== compareSeq) return;
+  compareView.series = looks.map((l, k) => ({ state, sex, slot: k, title: l.spelled.join(' + '), years: years[k].years }));
+  showCompared();
+}
+
+/** The text and the chart for the current years (nothing if no names are compared). */
+function showCompared() {
+  if (!compareOpen() || !nameIdx) return;
+  if (compareView.series.length === 2) $('cpInfo').textContent = compareText();
+  drawNameChart(compareView);
+}
+
+function compareText() {
+  const [y0, y1] = currentNameYears(), every = y1 > y0 ? ' in every year.' : '.';
+  const [a, b] = compareView.series.map((s) => ({ ...s, n: seriesCount(s, y0, y1) })).sort((p, q) => q.n - p.n);
+  const t = `${a.sex === NAME_GIRLS ? 'Girls' : 'Boys'} in ${a.state === NAME_ALL_STATES ? 'all the states' : nameStateText(a.state)}: babies each year.  A gap: fewer than 5.\n` +
+    `${y1 > y0 ? `${y0} to ${y1}` : y0}: `;
+  if (a.n === 0) return `${t}fewer than 5 babies with either name${every}`;
+  if (b.n === 0) return `${t}${a.title} only; ${b.title} has fewer than 5 babies${every}`;
+  if (a.n === b.n) return `${t}the same number of babies with each name.`;
+  const ratio = a.n / b.n;
+  if (ratio < 1.1) return `${t}${a.title} has ${nameNum(a.n - b.n, 0)} more than ${b.title}.`;
+  return `${t}${a.title} has ${nameNum(ratio, ratio < 10 ? 1 : 0)} times as many as ${b.title}.`;
+}
+
+ui.compare.onclick = toggleCompare;
+$('cpGo').onclick = () => compareNames(true);
+$('cpGirls').onchange = $('cpBoys').onchange = $('cpPlace').onchange = () => compareNames(false);
+$('cpCancel').onclick = $('cpClose').onclick = closeCompare;
+$('cpPanel').addEventListener('keydown', (e) => {            // Not map shortcuts; Esc closes only this window.
+  e.stopPropagation();
+  if (e.key === 'Escape') { e.preventDefault(); closeCompare(); }
+  else if (e.key === 'Enter' && e.target.matches('input[type=text]') && !$('cpGo').disabled) { e.preventDefault(); compareNames(true); }
+});
+for (const type of ['pointermove', 'pointerdown']) $('cpCanvas').addEventListener(type, (e) => nameChartPointer(compareView, e));
+$('cpCanvas').addEventListener('pointerleave', () => { if (compareView.hover >= 0) { compareView.hover = -1; drawNameChart(compareView); } });
+new ResizeObserver(() => drawNameChart(compareView)).observe($('cpCanvas'));
+
 // ---- For the test page (testhooks.js) ----
 function getState() {
   return { cfg, data, zoomFactor, centerLon, centerLat, W, H, dpr, mapImageView, renderBusy, symbols: cfg ? symbolsForWorker() : null,
     toScreen: (lon, lat) => toScreen(lon, lat),
-    names: { on: namesOn, title: nameTitle, sex: nameSex, years: [nameYear0, nameYear1], chart: nameChart.map((s) => nameStateText(s.state)), keyCounts: nameChart.map(nameKeyCount), follows: nameChartFollows, list: nameListRows, idx: nameIdx } };
+    names: { on: namesOn, title: nameTitle, sex: nameSex, years: [nameYear0, nameYear1], chart: nameChart.map((s) => nameStateText(s.state)), keyCounts: nameChart.map((s) => nameKeyCount(s)), compare: compareView.series.map((s) => ({ title: s.title, state: nameStateText(s.state), key: nameKeyCount(s, compareView) })), follows: nameChartFollows, list: nameListRows, idx: nameIdx } };
 }
 function setView(z, lon, lat) {
   if (lon !== undefined) { centerLon = lon; centerLat = lat; }

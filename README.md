@@ -4,7 +4,7 @@ DrawMap Names2 in a web browser: the browser copy of DrawMapPC_Names2, the simpl
 first names, and the replacement for DrawMapWeb_Names. It reads `DrawMap_Names2.cfg` (or
 `DrawMap_Names2.txt`) and has the same tools as the Windows program:
 
-- **Name**, **Least popular** and **Most popular**, three buttons on the map at its upper left corner
+- **Name**, **Least popular**, **Most popular** and **Compare names**, four buttons on the map at its upper left corner
   (see [First names](#first-names-names_file) below)
 - Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev and Next&gt;, Window (zoom to a window)
   and Drag; the mouse wheel zooms and dragging moves the map
@@ -58,6 +58,10 @@ map (All, the states added together, where there is none). A click on a name, or
 which then has the list's state, or one line for all the states added together (All).
 **Name** above the list sorts it by name, A to Z, and a second click Z to A; **Count** sorts it by the counts, and a second click reverses that.
 Typing letters goes to the next name that starts with them. The same button again, Cancel or Esc closes the list.
+
+**Compare names** puts two girls' or two boys' names in one chart, a line for each, for a state or for all the states
+added together (All). It starts with the state at the center of the map. The key gives each name's babies in the
+years chosen, which are the same years as in the other windows. The map does not change.
 
 A name given to fewer than 5 babies in a state in a year is not in the Social Security file, so the
 counts leave those out, and gray states are "fewer than 5", not 0.
