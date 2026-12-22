@@ -24,7 +24,7 @@ self.onmessage = async (e) => {
     if (m.type === 'load') self.postMessage({ type: 'loaded', id: m.id, ...(await load(m.desc)) });
     else if (m.type === 'lookup') self.postMessage({ type: 'lookedUp', id: m.id, ...lookup(m.names) });
     else if (m.type === 'stats') self.postMessage({ type: 'stats', id: m.id, stats: allStates(m.ids, m.sex, m.y0, m.y1), otherSex: m.withOther ? anyState(m.ids, 1 - m.sex, m.y0, m.y1) : false });
-    else if (m.type === 'totals') self.postMessage({ type: 'totals', id: m.id, ...nameTotals(m.state, m.sex, m.y0, m.y1, m.most) });
+    else if (m.type === 'totals') self.postMessage({ type: 'totals', id: m.id, ...nameTotals(m.state, m.sex, m.y0, m.y1, m.most, m.sort || 0) });
     else if (m.type === 'years') self.postMessage({ type: 'years', id: m.id, years: byYear(m.ids, m.state, m.sex) });
   } catch (err) {
     self.postMessage({ type: m.type + 'Error', id: m.id, message: String((err && err.message) || err) });
@@ -240,8 +240,9 @@ function byYear(ids, state, sex) {
 }
 
 /** The Least and Most popular lists: every name with its babies in a state (-1: all of them) over the years
- *  y0 to y1, the most (or the fewest) first and equal counts A-Z: {names, counts}. */
-function nameTotals(state, sex, y0, y1, most) {
+ *  y0 to y1, the most (or the fewest) first and equal counts A-Z; or by name
+ *  (sort 1: A-Z, -1: Z-A): {names, counts}. */
+function nameTotals(state, sex, y0, y1, most, sort) {
   const sums = new Float64Array(idx.names.length);
   for (let s = state < 0 ? 0 : state; s <= (state < 0 ? idx.states.length - 1 : state); s++) {
     for (let y = Math.max(y0, idx.firstYear); y <= Math.min(y1, idx.lastYear); y++) {
@@ -252,6 +253,8 @@ function nameTotals(state, sex, y0, y1, most) {
   if (!idx.keys) idx.keys = idx.names.map((t) => t.toUpperCase());        // For the A-Z order.
   const keys = idx.keys, found = [];
   for (let i = 0; i < sums.length; i++) if (sums[i] > 0) found.push(i);
-  found.sort((a, b) => (most ? sums[b] - sums[a] : sums[a] - sums[b]) || (keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : 0));
+  const byName = (a, b) => (keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : 0);
+  if (sort) found.sort((a, b) => sort * byName(a, b));
+  else found.sort((a, b) => (most ? sums[b] - sums[a] : sums[a] - sums[b]) || byName(a, b));
   return { names: found.map((i) => idx.names[i]), counts: found.map((i) => sums[i]) };
 }

@@ -50,8 +50,9 @@ figures. Drag its lower right corner to resize it. Resting the mouse on a state 
 
 **Least popular** and **Most popular** list every name with its number of babies, the fewest or the most
 first, for the years of the First Name window. The list starts with the state at the center of the
-map (All, the states added together, where there is none). A click on a name, or the arrow keys, shows it on the map with its trend chart;
-typing letters goes to the next name that starts with them. The same button again, Cancel or Esc closes the list.
+map (All, the states added together, where there is none). A click on a name, or the arrow keys, shows it on the map with its trend chart.
+**Name** above the list sorts it by name, A to Z, and a second click Z to A; **Count** puts it back in the order of the counts.
+Typing letters goes to the next name that starts with them. The same button again, Cancel or Esc closes the list.
 
 A name given to fewer than 5 babies in a state in a year is not in the Social Security file, so the
 counts leave those out, and gray states are "fewer than 5", not 0.
