@@ -19,6 +19,10 @@ in it. Their settings in a configuration file are accepted and not used.
 It is published at **https://geomaticsllc.github.io/DrawMapWeb_Names2/**. The US data opens straight away with
 `https://geomaticsllc.github.io/DrawMapWeb_Names2/?data=us`.
 
+The version for phones and tablets is DrawMapPhone_Names2,
+https://geomaticsllc.github.io/DrawMapPhone_Names2/?data=us. It reads the data of this site, so after a change in
+`data/us/` run its `tools/make-manifest.ps1` and publish it too.
+
 `data/us/` holds the same US data as DrawMapWeb_Names, with its own `DrawMap_Names2.txt`; open it with
 **Show the US data** on the start page or `?data=us`. Your own data opens with **Open Folder…** (a folder
 on your own computer that holds the configuration file and the files it names). After changing a file in `data/us/`,
