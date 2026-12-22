@@ -158,7 +158,7 @@ export async function readText(desc) {
 /**
  * Find a Shape file named in the configuration and the files beside it.  Only the file name
  * counts: it is looked for in the folder, then its subfolders (breadth first, MAX_DEPTH levels).
- * Returns {folderPath, shp, shx, dbf, prj, cpg, labels, colors} (descriptors; missing ones are null) or null.
+ * Returns {folderPath, shp, shpz, shx, dbf, prj, cpg, labels, colors} (descriptors; missing ones are null) or null.
  */
 const MAX_DEPTH = 3;
 const MAX_FOLDERS = 2000;
@@ -180,6 +180,7 @@ export async function findShapeFile(root, shapePath, cache) {
           folderPath: folder.path,
           shp: await folder.file(match.name),
           shx: await companion('.shx'),
+          shpz: await companion('.shpz'),       // Compact copy of the .shp (tools/make-packed.ps1), read instead of it.
           dbf: await companion('.dbf'),
           prj: await companion('.prj'),
           cpg: await companion('.cpg'),

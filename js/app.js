@@ -9,9 +9,9 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=2';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=2';
-import { geodeticDistance } from './geo.js?v=2';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=3';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=3';
+import { geodeticDistance } from './geo.js?v=3';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -31,7 +31,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261222:09';
+const PUBLISHED = '20261222:10';
 const canvas = $('map');
 const ctx = canvas.getContext('2d');
 const ui = {
@@ -49,13 +49,14 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=2', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=3', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
   const m = e.data;
   if (m.type === 'progress') { ui.progress.value = m.percent; return; }
   if (m.type === 'loaded') { settle('load', m, true); return; }
+  if (m.type === 'layerLoaded') { laterLayerLoaded(m); return; }
   if (m.type === 'loadError') { settle('load', m, false); return; }
   const p = pending.get(m.id);
   if (!p) return;
@@ -103,6 +104,7 @@ let renderBusy = false, renderingView = null, failedView = null;
 
 let idMode = false, idBusy = false;
 let dragMode = false;
+let shapesVersion = 0;                                    // Raised when a layer read after the map was shown arrives.
 let labelsVersion = 0;                                    // Raised when a layer's label texts arrive.
 let nameVersion = 0;                                      // Raised when First Name shades the states again (or stops).
 let loadStatus = '';                                      // Status bar text after loading.
@@ -225,7 +227,8 @@ async function loadLayers(c) {
   try {
     res = await request('load', {
       searchBox: c.useWholeFiles ? null : c.searchBox,
-      layers: c.layers.map((lc) => ({
+      layers: c.layers.map((lc, k) => ({
+        later: isLaterLayer(c, k),
         name: lc.name, displayName: lc.displayName, files: lc.files,
         symbolType: lc.symbolType, symbolTypeGiven: lc.symbolTypeGiven, fill: lc.fill,
         colorField: lc.colorField, colorRanges: lc.colorRanges, colorByValue: lc.colorByValue, indexEvery: lc.indexEvery, colorFieldKey: lc.colorFieldKey, highlight: lc.highlight,
@@ -239,20 +242,49 @@ async function loadLayers(c) {
   }
   ui.progress.hidden = true;
   // data.searchBox (used for the view from here on) is the map frame: the extent plus 10%.
-  const box = res.searchBox;
   data = { ...res, extent: res.searchBox, searchBox: res.frameBox };
-  const counts = data.layers.map((l, k) =>
-    `${cfg.layers[k].name}: ${l.featureCount.toLocaleString()} ${l.isLine ? 'lines' : 'points'}`).join(';  ');
-  loadStatus = `${counts}   Lat ${box.minY.toFixed(6)} to ${box.maxY.toFixed(6)}, Lon ${box.minX.toFixed(6)} to ${box.maxX.toFixed(6)}  ` +
-    `(${(data.elapsedMs / 1000).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s)` +
-    (cfg.useWholeFiles ? '  - whole Shape files' : '');
-  setStatus(loadStatus);
+  data.layers.forEach((l, k) => { l.pending = isLaterLayer(c, k); });
+  showLoadStatus();
   loadLayerVisibility();
   setupMapTips();                   // MapTips: the switches and Tools > MapTips.
   setupNames();                     // First Name (LAYERn_NAMES_FILE).
   showFullExtent();
   restoreLastView();
   loadLabels();
+}
+
+/** A layer drawn only when zoomed in (LAYERn_MAX_SCALE) is read after the map is shown, so the map comes up sooner. */
+function isLaterLayer(c, k) {
+  const lc = c.layers[k];
+  return !c.useWholeFiles && lc.maxScale > 0 && !lc.labelFields.length && !lc.namesFile;
+}
+
+/** The layers' counts in the status bar. */
+function showLoadStatus() {
+  const box = data.extent;
+  const counts = data.layers.map((l, k) =>
+    `${cfg.layers[k].name}: ${l.failed ? 'not read' : l.pending ? 'loading...' : `${l.featureCount.toLocaleString()} ${l.isLine ? 'lines' : 'points'}`}`).join(';  ');
+  loadStatus = `${counts}   Lat ${box.minY.toFixed(6)} to ${box.maxY.toFixed(6)}, Lon ${box.minX.toFixed(6)} to ${box.maxX.toFixed(6)}  ` +
+    `(${(data.elapsedMs / 1000).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s)` +
+    (cfg.useWholeFiles ? '  - whole Shape files' : '');
+  setStatus(loadStatus);
+}
+
+/** A layer read after the map was shown has arrived (or could not be read). */
+function laterLayerLoaded(m) {
+  if (!data) return;
+  const shown = ui.status.textContent === loadStatus;     // Do not replace another message.
+  if (m.message) {
+    Object.assign(data.layers[m.layerIndex], { pending: false, failed: true });
+    showMessage('DrawMap', m.message);
+  } else {
+    data.layers[m.layerIndex] = m.layer;
+    shapesVersion++;
+    invalidate();
+  }
+  const other = ui.status.textContent;
+  showLoadStatus();
+  if (!shown) setStatus(other);
 }
 
 function resetMap() {
@@ -394,14 +426,14 @@ function currentView(margin, shift) {
     kx, ky: mapScale,
     ox: offsetX - box.minX * kx + margin + shift.x,
     oy: offsetY + box.maxY * mapScale + margin + shift.y,
-    width: W + 2 * margin, height: H + 2 * margin, dpr, vis: layerVisible.map((v) => (v ? 1 : 0)).join(''), labels: labelsVersion, names: nameVersion,
+    width: W + 2 * margin, height: H + 2 * margin, dpr, vis: layerVisible.map((v) => (v ? 1 : 0)).join(''), labels: labelsVersion, shapes: shapesVersion, names: nameVersion,
     rot: rotation,                       // Street labels are kept upright on the turned map.
   };
 }
 
 function sameView(a, b) {
   return a && b && a.ox === b.ox && a.oy === b.oy && a.kx === b.kx && a.ky === b.ky &&
-    a.width === b.width && a.height === b.height && a.dpr === b.dpr && a.vis === b.vis && a.labels === b.labels && a.names === b.names && a.rot === b.rot;
+    a.width === b.width && a.height === b.height && a.dpr === b.dpr && a.vis === b.vis && a.labels === b.labels && a.shapes === b.shapes && a.names === b.names && a.rot === b.rot;
 }
 
 function targetView() {
@@ -2340,7 +2372,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=2');
+    const m = await import('./testhooks.js?v=3');
     m.install({ openFolder, request, namesRequest, getState, setView, invalidate });
     return;
   }
@@ -2427,7 +2459,7 @@ const namesPending = new Map();
 let namesNextId = 1;
 function namesRequest(type, payload) {
   if (!namesWorker) {
-    namesWorker = new Worker(new URL('./namesworker.js?v=2', import.meta.url), { type: 'module' });
+    namesWorker = new Worker(new URL('./namesworker.js?v=3', import.meta.url), { type: 'module' });
     namesWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'progress') { ui.progress.value = m.percent; return; }

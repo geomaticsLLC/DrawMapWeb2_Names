@@ -22,8 +22,11 @@ It is published at **https://geomaticsllc.github.io/DrawMapWeb_Names2/**. The US
 `data/us/` holds the same US data as DrawMapWeb_Names, with its own `DrawMap_Names2.txt`; open it with
 **Show the US data** on the start page or `?data=us`. Your own data opens with **Open Folder…** (a folder
 on your own computer that holds the configuration file and the files it names). After changing a file in `data/us/`,
-run `tools/make-manifest.ps1`, then `tools/set-version.ps1`. Then push. Anything in `data/` can be
+run `tools/make-packed.ps1` (when it is a Shape file) and `tools/make-manifest.ps1`, then `tools/set-version.ps1`. Then push. Anything in `data/` can be
 downloaded by anyone.
+
+The layers are downloaded at the same time, and a layer drawn only when zoomed in (`LAYERn_MAX_SCALE`, here
+the small streams) after the map is on the screen; until then the status bar says `loading...` for it.
 
 ## First names (NAMES_FILE)
 
@@ -443,5 +446,6 @@ Bookmarks are kept between sessions:
 | `js/geo.js` | UTM, Web Mercator and State Plane to Lat/Lon, and geodetic distance. |
 | `js/sources.js` | Folder access and remembering the folder between visits. |
 | `js/testhooks.js`, `tools/devserver.ps1` | Testing on this computer only (`?testdata`). |
+| `tools/make-packed.ps1` | Writes the compact `.shpz` copy of each Shape file in `data/`, which the page downloads instead (about a fifth of the size; points within 6 cm). Without it, or when it was made from another `.shp`, the page reads the `.shp`. |
 | `tools/make-manifest.ps1` | Writes `files.json`, the list of the files in `data/`. |
 | `tools/set-version.ps1` | Raises the `?v=N` number and writes the date and hour of publishing, before each release. |

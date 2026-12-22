@@ -20,6 +20,11 @@
         "size":  16737584
     },
     {
+        "name":  "cb_2025_us_county_500k.shpz",
+        "kind":  "file",
+        "size":  4031419
+    },
+    {
         "name":  "cb_2025_us_county_500k.shx",
         "kind":  "file",
         "size":  25980
@@ -43,6 +48,11 @@
         "name":  "cb_2025_us_state_500k.shp",
         "kind":  "file",
         "size":  4580792
+    },
+    {
+        "name":  "cb_2025_us_state_500k.shpz",
+        "kind":  "file",
+        "size":  1084801
     },
     {
         "name":  "cb_2025_us_state_500k.shx",
@@ -80,6 +90,11 @@
         "size":  21219024
     },
     {
+        "name":  "US_Lakes.shpz",
+        "kind":  "file",
+        "size":  4401038
+    },
+    {
         "name":  "US_Lakes.shx",
         "kind":  "file",
         "size":  108788
@@ -110,6 +125,11 @@
         "size":  40062044
     },
     {
+        "name":  "US_Major_Roads_Web.shpz",
+        "kind":  "file",
+        "size":  7692913
+    },
+    {
         "name":  "US_Major_Roads_Web.shx",
         "kind":  "file",
         "size":  1100532
@@ -135,6 +155,11 @@
         "size":  12604028
     },
     {
+        "name":  "US_Rivers.shpz",
+        "kind":  "file",
+        "size":  2713465
+    },
+    {
         "name":  "US_Rivers.shx",
         "kind":  "file",
         "size":  49260
@@ -158,6 +183,11 @@
         "name":  "US_Small_Streams_Web.shp",
         "kind":  "file",
         "size":  71953444
+    },
+    {
+        "name":  "US_Small_Streams_Web.shpz",
+        "kind":  "file",
+        "size":  16177574
     },
     {
         "name":  "US_Small_Streams_Web.shx",

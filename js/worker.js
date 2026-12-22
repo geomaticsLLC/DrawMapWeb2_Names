@@ -1,14 +1,15 @@
 // worker.js - runs in a Web Worker so the page never waits for it.
-//   load     read every layer's Shape file (points, lines, polygons) and keep its features
-//            inside the search box (or all of them) as Lat/Lon
+//   load     read every layer's Shape file (points, lines, polygons; the compact .shpz copy when there
+//            is one) and keep its features inside the search box (or all of them) as Lat/Lon.  The layers
+//            are read at the same time; those marked later are read after the map is shown (layerLoaded)
 //   render   draw the map for a view into an image (LAYER1 on top)
 //   nearest  the feature drawn nearest a screen position (ID button)
 //   record   one DBF record (ID button)
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=2';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=2';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=3';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=3';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -16,6 +17,7 @@ const SUB = 4;                          // Point symbols are placed to 1/4 pixel
 
 let layers = [];                        // Loaded layers, LAYER1 first.
 let searchBox = null;
+let loadGen = 0;                        // Raised by each load: the later layers of the folder opened before are dropped.
 
 self.onmessage = async (e) => {
   const m = e.data;
@@ -129,18 +131,30 @@ async function load(m) {
   const whole = !m.searchBox;
   layers = [];
   searchBox = null;
-  const n = m.layers.length;
-  for (let k = 0; k < n; k++) {
+  const gen = ++loadGen, n = m.layers.length;
+  const percents = new Array(n).fill(0), atOnce = m.layers.filter((lc) => !lc.later).length;
+  const shapes = new Map();             // Shape files read for this folder: one used by two layers is read once.
+  const read = async (k, later) => {
     const lc = m.layers[k];
-    const progress = (p) => self.postMessage({ type: 'progress', percent: Math.floor((100 * k + p) / n) });
-    let layer;
+    const progress = (p) => {
+      percents[k] = p;
+      if (!later && gen === loadGen) self.postMessage({ type: 'progress', percent: Math.floor(percents.reduce((a, b) => a + b, 0) / atOnce) });
+    };
     try {
-      layer = await loadLayer(lc, box, whole, progress);
+      return await loadLayer(lc, box, whole, progress, shapes, lc.later && !later);
     } catch (err) {
       throw new Error(`${lc.displayName}:\n${(err && err.message) || err}`);
     }
-    layers.push(layer);
+  };
+  let loaded;
+  try {
+    loaded = await Promise.all(m.layers.map((_, k) => read(k, false)));
+  } catch (err) {
+    if (gen !== loadGen) return;
+    throw err;
   }
+  if (gen !== loadGen) return;          // Another folder was opened meanwhile.
+  layers = loaded;
 
   let extent = m.searchBox;
   if (whole) {
@@ -157,27 +171,47 @@ async function load(m) {
     searchBox: extent,
     frameBox: frame,
     elapsedMs: performance.now() - t0,
-    layers: layers.map((L) => ({
-      isLine: L.isLine, shapeType: L.shapeType, recordsRead: L.recordsRead, symbolType: L.symbolType,
-      featureCount: L.isLine ? L.featRec.length : L.rec.length,
-      vertexCount: L.isLine ? L.coords.length / 2 : L.rec.length,
-      utmZone: L.utmZone, hasDbf: !!L.dbf,
-      colorSource: L.colorSource || '', classCounts: L.classCounts || null,
-      hasValues: !!(L.isLine && !L.isPolygon && L.featValue),
-    })),
+    layers: layers.map(layerFacts),
   });
+
+  // The layers that are drawn only when zoomed in: now that the map is on the screen.
+  for (let k = 0; k < n; k++) {
+    if (!m.layers[k].later) continue;
+    try {
+      const L = await read(k, true);
+      if (gen !== loadGen) return;
+      layers[k] = L;
+      self.postMessage({ type: 'layerLoaded', layerIndex: k, layer: layerFacts(L) });
+    } catch (err) {
+      if (gen !== loadGen) return;
+      self.postMessage({ type: 'layerLoaded', layerIndex: k, message: err.message });
+    }
+  }
 }
 
-async function loadLayer(lc, box, whole, progress) {
+/** What the page needs to know about a loaded layer. */
+function layerFacts(L) {
+  return {
+    isLine: L.isLine, shapeType: L.shapeType, recordsRead: L.recordsRead, symbolType: L.symbolType,
+    featureCount: L.isLine ? L.featRec.length : L.rec.length,
+    vertexCount: L.isLine ? L.coords.length / 2 : L.rec.length,
+    utmZone: L.utmZone, hasDbf: !!L.dbf,
+    colorSource: L.colorSource || '', classCounts: L.classCounts || null,
+    hasValues: !!(L.isLine && !L.isPolygon && L.featValue),
+  };
+}
+
+/** Read one layer.  shapes: the Shape files read already (url -> its features); empty: only its type, no features yet. */
+async function loadLayer(lc, box, whole, progress, shapes, empty) {
   const src = openSource(lc.files.shp);
   if (src.size < 100) throw new Error('Unable to open the Shape file:\nThe file is too short to be a Shape file.');
-  const head = new DataView(await src.read(0, 100));
+  const [headBytes, prj] = await Promise.all([src.read(0, 100), readAllText(lc.files.prj)]);
+  const head = new DataView(headBytes);
   if (head.getInt32(0, false) !== 9994) throw new Error('Unable to open the Shape file:\nThis is not a Shape file (wrong file code).');
   const shapeType = head.getInt32(32, true);
   const shapeName = SHAPE_NAMES[shapeType] || String(shapeType);
   const fileXmax = head.getFloat64(52, true), fileYmax = head.getFloat64(60, true);
 
-  const prj = await readAllText(lc.files.prj);
   const L = {
     name: lc.name, displayName: lc.displayName, isLine: false, shapeType: shapeName,
     utmZone: utmZoneFromPrj(prj),
@@ -200,6 +234,26 @@ async function loadLayer(lc, box, whole, progress) {
     throw new Error(`${lc.name}_SYMBOL_TYPE must be LINE for a ${shapeName} layer (found ${lc.symbolType}).`);
   } else if (!L.isLine && lc.symbolType === 'LINE') {
     throw new Error(`${lc.name}_SYMBOL_TYPE LINE cannot be used for a POINT layer; use DOT, SQUARE, TRIANGLE, DIAMOND, CROSS or STAR.`);
+  }
+
+  if (empty) {
+    L.recordsRead = 0;
+    if (L.isLine) Object.assign(L, { coords: new Float64Array(0), partStart: new Int32Array(1), featPart: new Int32Array(1), featRec: new Int32Array(0), featBox: new Float64Array(0) });
+    else Object.assign(L, { xy: new Float64Array(0), rec: new Int32Array(0) });
+    L.classCounts = lc.colorField ? new Array(lc.colorRanges.length + 1).fill(0) : null;
+    return L;
+  }
+  const key = lc.files.shp.url || lc;      // A file on this computer has no url: read for each layer.
+  if (L.isLine && lc.files.shpz) {
+    let p = shapes.get(key);
+    if (!p) { p = readPacked(lc.files.shpz, src.size, whole ? null : box, progress); shapes.set(key, p); }
+    const packed = await p;
+    if (packed) {
+      Object.assign(L, packed);
+      if (lc.colorField) await colorFeatures(L, lc);
+      progress(100);
+      return L;
+    }
   }
 
   const reader = new SequentialReader(src, 100);
@@ -302,6 +356,101 @@ async function loadLayer(lc, box, whole, progress) {
   if (lc.colorField) await colorFeatures(L, lc);
   progress(100);
   return L;
+}
+
+/**
+ * The features of a Shape file from its compact copy <name>.shpz (tools/make-packed.ps1 writes it and
+ * says how it is laid out), with the same rules as reading the .shp: {recordsRead, coords, partStart,
+ * featPart, featRec, featBox}.  null when it cannot be used (made from another .shp, or damaged): the .shp is read then.
+ */
+async function readPacked(desc, shpSize, box, progress) {
+  if (typeof DecompressionStream !== 'function') return null;
+  let b;
+  try {
+    const body = desc.kind === 'file' ? desc.file.stream() : (await fetchOk(desc.url)).body;
+    let got = 0, reported = 0;
+    const counted = new TransformStream({
+      transform(chunk, ctrl) {
+        got += chunk.length;
+        const p = Math.min(95, Math.floor(95 * got / Math.max(1, desc.kind === 'file' ? desc.file.size : desc.size)));
+        if (p >= reported + 2) { reported = p; progress(p); }
+        ctrl.enqueue(chunk);
+      },
+    });
+    b = new Uint8Array(await new Response(body.pipeThrough(counted).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  } catch (err) {
+    console.warn(`The compact copy could not be read (${err.message}); reading the Shape file.`);
+    return null;
+  }
+  const v = new DataView(b.buffer);
+  if (b.length < 20 || String.fromCharCode(...b.subarray(0, 7)) !== 'DMSHPZ1' || v.getFloat64(8, true) !== shpSize) return null;
+  const records = v.getInt32(16, true);
+  let at = 20;
+  const next = () => {
+    let x = b[at++];
+    if (x < 128) return x;
+    x &= 127;
+    for (let shift = 7; ; shift += 7) {
+      const c = b[at++];
+      x |= (c & 127) << shift;
+      if (c < 128) return x;            // Also at the end of the data (undefined): checked below.
+      if (c === undefined) return 0;
+    }
+  };
+
+  // The counts, then the X and the Y of every point.
+  const partsOf = new Int32Array(records), sizes = new GrowI32(records * 2);
+  let points = 0;
+  for (let r = 0; r < records; r++) {
+    const parts = next();
+    partsOf[r] = parts;
+    for (let p = 0; p < parts; p++) { const n = next(); sizes.push(n); points += n; }
+    if (at > b.length) return null;
+  }
+  if (points > b.length) return null;
+  const all = new Float64Array(points * 2);
+  for (let axis = 0; axis < 2; axis++) {
+    let x = 0;
+    for (let i = axis; i < all.length; i += 2) {
+      const z = next();
+      x = (x + ((z >>> 1) ^ -(z & 1))) | 0;
+      all[i] = x / 1e6;
+    }
+  }
+  if (at !== b.length) return null;
+
+  // The features inside the box, moved together in the same array.
+  const partStart = new GrowI32(sizes.n + 1), featPart = new GrowI32(records + 1), featRec = new GrowI32(records), featBox = new GrowF64(records * 4);
+  let from = 0, to = 0, s = 0;          // Places in all (numbers) and in sizes.
+  for (let r = 0; r < records; r++) {
+    const s0 = s, start = from;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let p = 0; p < partsOf[r]; p++) from += 2 * sizes.a[s++];
+    for (let i = start; i < from; i += 2) {
+      const x = all[i], y = all[i + 1];
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    if (from === start || (box && (minX > box.maxX || maxX < box.minX || minY > box.maxY || maxY < box.minY))) continue;
+    featPart.push(partStart.n);
+    featRec.push(r + 1);
+    featBox.push(minX); featBox.push(minY); featBox.push(maxX); featBox.push(maxY);
+    let q = to / 2;
+    for (let i = s0; i < s; i++) { partStart.push(q); q += sizes.a[i]; }
+    if (to !== start) all.copyWithin(to, start, from);
+    to += from - start;
+  }
+  partStart.push(to / 2);               // End of the last part.
+  featPart.push(partStart.n - 1);       // End of the last feature.
+  return { recordsRead: records, coords: all.slice(0, to), partStart: partStart.done(), featPart: featPart.done(), featRec: featRec.done(), featBox: featBox.done() };
+}
+
+async function fetchOk(url) {
+  const r = await fetch(url, { cache: 'no-cache' });     // The browser's own copy is used when it is still current.
+  if (!r.ok) throw new Error(`${url} (${r.status})`);
+  return r;
 }
 
 /**
