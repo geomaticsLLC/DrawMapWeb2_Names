@@ -281,19 +281,19 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 #tnPlace, #tnList, #tnYearPick { font: inherit; }
 #tnPlace { width: 48px; }
 
-/* The state lists: rows close together.  A browser draws its own drop-down lists with tall rows on a computer with a touch
-   screen; Chrome and Edge 135 and later let the page draw the list (base-select), others keep their own. */
-#nlPlace option, #cpPlace option, #tnPlace option { padding: 0 4px; }
+/* The state and year lists: rows close together.  A browser draws its own drop-down lists with tall rows on a computer with a
+   touch screen; Chrome and Edge 135 and later let the page draw the list (base-select), others keep their own. */
+select.tight option { padding: 0 4px; }
 @supports (appearance: base-select) {
-  #nlPlace, #cpPlace, #tnPlace, #nlPlace::picker(select), #cpPlace::picker(select), #tnPlace::picker(select) { appearance: base-select; }
-  #nlPlace, #cpPlace, #tnPlace { box-sizing: border-box; min-height: 0; padding: 1px 3px; gap: 0; align-items: center; background: #fff; border: 1px solid #767676; border-radius: 3px; }
-  #nlPlace:disabled, #cpPlace:disabled, #tnPlace:disabled { color: #888; border-color: #bbb; }
-  #nlPlace::picker-icon, #cpPlace::picker-icon, #tnPlace::picker-icon { font-size: 0.6em; }
-  #nlPlace::picker(select), #cpPlace::picker(select), #tnPlace::picker(select) { max-height: 360px; padding: 1px 0; border: 1px solid #767676; border-radius: 0; background: #fff; overflow-y: auto; scrollbar-width: thin; }
-  #nlPlace option, #cpPlace option, #tnPlace option { min-height: 0; padding: 0 6px; line-height: 1.2; }
-  #nlPlace option::checkmark, #cpPlace option::checkmark, #tnPlace option::checkmark { display: none; }
-  #nlPlace option:checked, #cpPlace option:checked, #tnPlace option:checked { background: #cce4f7; }
-  #nlPlace option:hover, #cpPlace option:hover, #tnPlace option:hover, #nlPlace option:focus, #cpPlace option:focus, #tnPlace option:focus { background: #1a66c2; color: #fff; outline: none; }
+  select.tight, select.tight::picker(select) { appearance: base-select; }
+  select.tight { box-sizing: border-box; min-height: 0; padding: 1px 3px; gap: 0; align-items: center; background: #fff; border: 1px solid #767676; border-radius: 3px; }
+  select.tight:disabled { color: #888; border-color: #bbb; }
+  select.tight::picker-icon { font-size: 0.6em; }
+  select.tight::picker(select) { max-height: 360px; padding: 1px 0; border: 1px solid #767676; border-radius: 0; background: #fff; overflow-y: auto; scrollbar-width: thin; }
+  select.tight option { min-height: 0; padding: 0 6px; line-height: 1.2; }
+  select.tight option::checkmark { display: none; }
+  select.tight option:checked { background: #cce4f7; }
+  select.tight option:hover, select.tight option:focus { background: #1a66c2; color: #fff; outline: none; }
 }
 #tnList { flex: 1; min-width: 0; }
 #tnInfo { padding: 2px 10px 4px; min-height: 1.3em; }

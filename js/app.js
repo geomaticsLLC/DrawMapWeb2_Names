@@ -9,9 +9,9 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=11';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=11';
-import { geodeticDistance } from './geo.js?v=11';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=12';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=12';
+import { geodeticDistance } from './geo.js?v=12';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -31,7 +31,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261223:05';
+const PUBLISHED = '20261223:06';
 const canvas = $('map');
 const ctx = canvas.getContext('2d');
 const ui = {
@@ -49,7 +49,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=11', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=12', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -2375,7 +2375,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=11');
+    const m = await import('./testhooks.js?v=12');
     m.install({ openFolder, request, namesRequest, getState, setView, invalidate });
     return;
   }
@@ -2472,7 +2472,7 @@ const namesPending = new Map();
 let namesNextId = 1;
 function namesRequest(type, payload) {
   if (!namesWorker) {
-    namesWorker = new Worker(new URL('./namesworker.js?v=11', import.meta.url), { type: 'module' });
+    namesWorker = new Worker(new URL('./namesworker.js?v=12', import.meta.url), { type: 'module' });
     namesWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'progress') { ui.progress.value = m.percent; return; }
@@ -3452,9 +3452,9 @@ $('nlByName').onclick = () => sortNameList(nameListSort === 1 ? -1 : 1);
 $('nlByCount').onclick = () => sortNameList(nameListSort === 0 ? 2 : 0);
 $('nlCancel').onclick = $('nlClose').onclick = closeNameList;
 // Typing in the list window is not a map shortcut; Esc there closes only the list.
-/** A key pressed in an open state list: Esc closes only the list, not the window. */
-function inStateList(e) { return e.target.matches('option'); }
-$('nlPanel').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape' && !inStateList(e)) { e.preventDefault(); closeNameList(); } });
+/** A key pressed in an open state or year list: Esc closes only the list, not the window. */
+function inOpenList(e) { return e.target.matches('option'); }
+$('nlPanel').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape' && !inOpenList(e)) { e.preventDefault(); closeNameList(); } });
 $('nlList').addEventListener('keydown', nameListKey);
 $('nlList').addEventListener('scroll', drawNameList);
 $('nlRows').addEventListener('click', (e) => { const row = e.target.closest('.nlRow'); if (row) { $('nlList').focus(); chooseListedName(Number(row.dataset.i)); } });
@@ -3568,7 +3568,7 @@ $('cpGirls').onchange = $('cpBoys').onchange = $('cpPlace').onchange = () => com
 $('cpCancel').onclick = $('cpClose').onclick = closeCompare;
 $('cpPanel').addEventListener('keydown', (e) => {            // Not map shortcuts; Esc closes only this window.
   e.stopPropagation();
-  if (e.key === 'Escape' && !inStateList(e)) { e.preventDefault(); closeCompare(); }
+  if (e.key === 'Escape' && !inOpenList(e)) { e.preventDefault(); closeCompare(); }
   else if (e.key === 'Enter' && e.target.matches('input[type=text]') && !$('cpGo').disabled) { e.preventDefault(); compareNames(true); }
 });
 for (const type of ['pointermove', 'pointerdown']) $('cpCanvas').addEventListener(type, (e) => nameChartPointer(compareView, e));
@@ -3789,7 +3789,7 @@ async function toggleTopNames() {
 
 ui.top.onclick = toggleTopNames;
 $('tnClose').onclick = closeToolWin;
-$('tnPanel').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape' && !inStateList(e)) { e.preventDefault(); closeToolWin(); } });
+$('tnPanel').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape' && !inOpenList(e)) { e.preventDefault(); closeToolWin(); } });
 $('tnYear').oninput = showTopNames;
 $('tnYearPick').onchange = () => { $('tnYear').value = $('tnYearPick').value; showTopNames(); };
 $('tnPlace').onchange = fillTopList;
