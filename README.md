@@ -1,4 +1,4 @@
-# DrawMap Web Names2
+# DrawMapWeb_Names2
 
 DrawMap Names2 in a web browser: the browser copy of DrawMapPC_Names2, the simplified DrawMap for
 first names, and the replacement for DrawMapWeb_Names. It reads `DrawMap_Names2.cfg` (or
