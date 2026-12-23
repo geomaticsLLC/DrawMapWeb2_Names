@@ -28,6 +28,7 @@ self.onmessage = async (e) => {
     else if (m.type === 'totals') self.postMessage({ type: 'totals', id: m.id, ...nameTotals(m.state, m.sex, m.y0, m.y1, m.most, m.sort || 0) });
     else if (m.type === 'moves') self.postMessage({ type: 'moves', id: m.id, ...nameMoves(m.state, m.sex, m.y0, m.y1, m.rising, m.sort || 0) });
     else if (m.type === 'tops') self.postMessage({ type: 'tops', id: m.id, ...topNames(m.sex) });
+    else if (m.type === 'yearTops') self.postMessage({ type: 'yearTops', id: m.id, names: yearTops(m.state, m.sex) });
     else if (m.type === 'leaders') self.postMessage({ type: 'leaders', id: m.id, leaders: leaders(m.state, m.sex, m.year, m.most) });
     else if (m.type === 'years') self.postMessage({ type: 'years', id: m.id, years: byYear(m.ids, m.state, m.sex) });
   } catch (err) {
@@ -345,4 +346,25 @@ function leaders(state, sex, year, most) {
   for (let r = idx.groupStart[g]; r < idx.groupStart[g + 1]; r++) rows.push({ i: idx.recName[r], count: idx.recCount[r] });
   rows.sort((a, b) => b.count - a.count || byName(a.i, b.i));
   return rows.slice(0, most).map((r) => ({ name: idx.names[r.i], count: r.count, rank: 1 + rows.findIndex((o) => o.count === r.count) }));
+}
+
+/** For every year, the most popular name of a sex in a state, or in all the states added together (state -1).
+ *  Equal counts: the first A-Z.  '' = no names that year. */
+function yearTops(state, sex) {
+  const { firstYear, numYears, groupStart: gs, recName: rn, recCount: rc } = idx, names = [];
+  const sums = new Int32Array(idx.names.length), yearOfSum = new Int16Array(idx.names.length);
+  for (let y = 0; y < numYears; y++) {
+    let best = -1, count = 0;
+    for (let s = Math.max(state, 0); s <= (state < 0 ? idx.states.length - 1 : state); s++) {
+      const g = groupOf(s, sex, firstYear + y);
+      for (let r = gs[g]; r < gs[g + 1]; r++) {
+        const n = rn[r];
+        if (yearOfSum[n] !== y + 1) { yearOfSum[n] = y + 1; sums[n] = 0; }
+        sums[n] += rc[r];
+        if (sums[n] > count || (sums[n] === count && byName(n, best) < 0)) { best = n; count = sums[n]; }
+      }
+    }
+    names.push(best < 0 ? '' : idx.names[best]);
+  }
+  return names;
 }

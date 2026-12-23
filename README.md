@@ -76,7 +76,7 @@ fewer than 5 babies, not in the file; it counts as zero. **Name** and **Change**
 click reverses the order. A click on a name shows its map and trend chart, as in the other lists.
 
 **Top name by state** colors each state by its most popular girls' or boys' name in one year and writes the name on it.
-The slider picks the year, any year in the file. The names that are first in the most states, up to eight, have a color
+The slider, or the **Year** drop-down list above it, picks the year, any year in the file. The names that are first in the most states, up to eight, have a color
 each, which they keep from year to year; the others are gray. The legend gives the number of states for each. A name is written
 only where it fits, so zoom in to see more of them. Resting the mouse on a state shows its first five names. It starts with the last
 year of the other windows, but its slider does not change their years. **Name** ends it, and it ends Name, since both color the map.

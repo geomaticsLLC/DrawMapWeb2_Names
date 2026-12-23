@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="published" content="20261222:17">
+  <meta name="published" content="20261223:05">
   <title>DrawMap Names2</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/app.css?v=9">
+  <link rel="stylesheet" href="css/app.css?v=10">
 </head>
 <body>
   <div id="toolbar" role="toolbar" aria-label="Map tools">
@@ -118,8 +118,9 @@
     <!-- Top name by state: each state's most popular name in the year of the slider, on the map. -->
     <div id="tnPanel" class="toolPanel" hidden>
       <div class="mkHead"><span>Top name by state</span><button type="button" id="tnClose" title="Cancel: end Top name by state">&#10005;</button></div>
-      <div class="cpRow"><label><input type="radio" name="tnSex" id="tnGirls" checked> Girls</label><label><input type="radio" name="tnSex" id="tnBoys"> Boys</label><label for="tnYear" class="cpYears">Year</label><b id="tnYearText"></b></div>
-      <input id="tnYear" type="range" step="1" title="Drag, or press the arrow keys, to change the year" disabled>
+      <div class="cpRow"><label><input type="radio" name="tnSex" id="tnGirls" checked> Girls</label><label><input type="radio" name="tnSex" id="tnBoys"> Boys</label><label for="tnYearPick" class="cpYears">Year</label><select id="tnYearPick" title="Choose the year" disabled></select></div>
+      <input id="tnYear" type="range" step="1" aria-label="Year slider" title="Drag, or press the arrow keys, to change the year" disabled>
+      <div class="tnListRow"><label for="tnPlace">Top name in</label><select id="tnPlace" title="A state, or All: the states added together" disabled></select><select id="tnList" aria-label="Top name of each year" title="The top name of each year; choose one to show that year" disabled></select></div>
       <div id="tnInfo" aria-live="polite"></div>
       <div class="mkButtons"><button type="button" id="tnCancel">Cancel</button></div>
     </div>
@@ -194,6 +195,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=9"></script>
+  <script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>

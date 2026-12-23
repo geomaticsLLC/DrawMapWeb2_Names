@@ -227,6 +227,10 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 #fnPanel input[type=number]::-webkit-inner-spin-button, #nlPanel input[type=number]::-webkit-inner-spin-button, #cpPanel input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 #fnPanel select { font: inherit; }
 #fnInfo { margin: 6px 0 0; min-height: 2.6em; white-space: pre-wrap; }
+/* Show, the button the Enter key presses: bold, and a darker gray than the others. */
+#fnPanel #fnGo { font-weight: bold; background: #b4b4b4; border: 1px solid #666; border-radius: 3px; }
+#fnPanel #fnGo:hover:enabled, #fnPanel #fnGo:active:enabled { background: #a2a2a2; }
+#fnPanel #fnGo:disabled { color: #666; border-color: #999; }
 #fnChartPanel { width: 640px; height: 324px; min-width: 380px; min-height: 230px; resize: both; overflow: hidden; }   /* Drag its lower right corner to resize it. */
 #fnChartInfo { padding: 4px 10px; white-space: pre-wrap; font-size: 0.92em; }
 #fnChartCanvas { display: block; width: 100%; flex: 1 1 0; min-height: 0; touch-action: none; cursor: crosshair; border-top: 1px solid #ccc; }
@@ -270,8 +274,12 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 #tnPanel { width: 340px; }
 #tnPanel .cpRow { display: flex; align-items: center; gap: 8px; padding: 8px 10px 0; }
 #tnPanel .cpYears { margin-left: auto; }
-#tnYearText { min-width: 34px; font-variant-numeric: tabular-nums; }
+#tnYearPick { min-width: 62px; font-variant-numeric: tabular-nums; }
 #tnYear { display: block; width: calc(100% - 20px); margin: 6px 10px 2px; }
+.tnListRow { display: flex; align-items: center; gap: 8px; padding: 4px 10px; }
+#tnPlace, #tnList, #tnYearPick { font: inherit; }
+#tnPlace { width: 48px; }
+#tnList { flex: 1; min-width: 0; }
 #tnInfo { padding: 2px 10px 4px; min-height: 1.3em; }
 
 /* Compare names. */
