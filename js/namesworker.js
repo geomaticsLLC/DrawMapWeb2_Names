@@ -27,6 +27,7 @@ self.onmessage = async (e) => {
     else if (m.type === 'stats') self.postMessage({ type: 'stats', id: m.id, stats: allStates(m.ids, m.sex, m.y0, m.y1), otherSex: m.withOther ? anyState(m.ids, 1 - m.sex, m.y0, m.y1) : false });
     else if (m.type === 'totals') self.postMessage({ type: 'totals', id: m.id, ...nameTotals(m.state, m.sex, m.y0, m.y1, m.most, m.sort || 0, m.part) });
     else if (m.type === 'moves') self.postMessage({ type: 'moves', id: m.id, ...nameMoves(m.state, m.sex, m.y0, m.y1, m.rising, m.sort || 0) });
+    else if (m.type === 'news') self.postMessage({ type: 'news', id: m.id, ...nameNews(m.state, m.sex, m.y0, m.y1, m.isNew, m.sort || 0) });
     else if (m.type === 'tops') self.postMessage({ type: 'tops', id: m.id, ...topNames(m.sex) });
     else if (m.type === 'yearTops') self.postMessage({ type: 'yearTops', id: m.id, names: yearTops(m.state, m.sex) });
     else if (m.type === 'leaders') self.postMessage({ type: 'leaders', id: m.id, leaders: leaders(m.state, m.sex, m.year, m.most) });
@@ -299,6 +300,28 @@ function nameTotals(state, sex, y0, y1, most, sort, part) {
   if (sort) found.sort((a, b) => sort * byName(a, b));
   else found.sort((a, b) => (most ? sums[b] - sums[a] : sums[a] - sums[b]) || byName(a, b));
   return { names: found.map((i) => idx.names[i]), counts: found.map((i) => sums[i]), total };
+}
+
+/** The New / Vanished list: the names that are in the file for a state (-1: any of them) and sex for the first time (isNew), or for the last time,
+ *  in a year from y0 to y1.  Names already there in the file's first year are not new, and names still there in its last year have not
+ *  vanished.  The most babies in all the years of the file first (sort 2: the fewest; 1: A-Z; -1: Z-A): {names, years, counts}. */
+function nameNews(state, sex, y0, y1, isNew, sort) {
+  const n = idx.names.length, year = new Int32Array(n), sums = new Float64Array(n);
+  for (let s = state < 0 ? 0 : state; s <= (state < 0 ? idx.states.length - 1 : state); s++) {
+    for (let y = idx.firstYear; y <= idx.lastYear; y++) {
+      const g = groupOf(s, sex, y);
+      for (let r = idx.groupStart[g]; r < idx.groupStart[g + 1]; r++) {
+        const i = idx.recName[r];
+        sums[i] += idx.recCount[r];
+        if (year[i] === 0 || (isNew ? y < year[i] : y > year[i])) year[i] = y;
+      }
+    }
+  }
+  const found = [], notYear = isNew ? idx.firstYear : idx.lastYear;
+  for (let i = 0; i < n; i++) if (sums[i] > 0 && year[i] >= y0 && year[i] <= y1 && year[i] !== notYear) found.push(i);
+  if (Math.abs(sort) === 1) found.sort((a, b) => sort * byName(a, b));
+  else found.sort((a, b) => (sort === 2 ? sums[a] - sums[b] : sums[b] - sums[a]) || byName(a, b));
+  return { names: found.map((i) => idx.names[i]), years: found.map((i) => year[i]), counts: found.map((i) => sums[i]) };
 }
 
 /** The A-Z order of two names of the file (case ignored). */

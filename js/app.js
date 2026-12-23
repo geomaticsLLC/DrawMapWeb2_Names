@@ -9,9 +9,9 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=13';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=13';
-import { geodeticDistance } from './geo.js?v=13';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=14';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=14';
+import { geodeticDistance } from './geo.js?v=14';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -31,7 +31,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261223:06.1';
+const PUBLISHED = '20261223:06.2';
 const canvas = $('map');
 const ctx = canvas.getContext('2d');
 const ui = {
@@ -43,13 +43,13 @@ const ui = {
   tools: $('btnTools'), toolsMenu: $('toolsMenu'),
   pans: [...document.querySelectorAll('[data-pan]')],
   prompt: $('prompt'), start: $('startPanel'),
-  firstName: $('btnName'), least: $('btnLeast'), most: $('btnMost'), moves: $('btnMoves'), top: $('btnTop'), compare: $('btnCompare'), birth: $('btnBirth'), part: $('btnPart'),
+  firstName: $('btnName'), least: $('btnLeast'), most: $('btnMost'), moves: $('btnMoves'), top: $('btnTop'), compare: $('btnCompare'), birth: $('btnBirth'), part: $('btnPart'), news: $('btnNews'),
   status: $('statusText'), progress: $('progress'), coords: $('coordText'),
   rotate: $('btnRotate'), rotateDeg: $('rotateDeg'), rotateBox: $('rotateBox'),
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=13', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=14', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -381,7 +381,7 @@ function setZoom(z) {
   ui.zoomIn.disabled = !(loaded && zoomFactor < MAX_ZOOM);
   ui.zoomOut.disabled = !(loaded && zoomFactor > MIN_ZOOM);
   for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.bookmarks, ...ui.pans]) b.disabled = !loaded;
-  for (const b of [ui.firstName, ui.least, ui.most, ui.moves, ui.top, ui.compare, ui.birth, ui.part]) b.disabled = !loaded || nameLayer < 0;   // They need LAYERn_NAMES_FILE.
+  for (const b of [ui.firstName, ui.least, ui.most, ui.moves, ui.top, ui.compare, ui.birth, ui.part, ui.news]) b.disabled = !loaded || nameLayer < 0;   // They need LAYERn_NAMES_FILE.
   recordView();
   updateHistoryButtons();
   if (loaded) computeTransform(W, H);
@@ -2375,7 +2375,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=13');
+    const m = await import('./testhooks.js?v=14');
     m.install({ openFolder, request, namesRequest, getState, setView, invalidate });
     return;
   }
@@ -2472,7 +2472,7 @@ const namesPending = new Map();
 let namesNextId = 1;
 function namesRequest(type, payload) {
   if (!namesWorker) {
-    namesWorker = new Worker(new URL('./namesworker.js?v=13', import.meta.url), { type: 'module' });
+    namesWorker = new Worker(new URL('./namesworker.js?v=14', import.meta.url), { type: 'module' });
     namesWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'progress') { ui.progress.value = m.percent; return; }
@@ -2503,6 +2503,7 @@ function setupNames() {
   ui.compare.title = why || "Compare two girls' or two boys' names, year by year";
   ui.birth.title = why || 'When the people with a name were born, and so about how old they are';
   ui.part.title = why || 'List or map the names that start or end with some letters';
+  ui.news.title = why || 'List the names that are in the file for the first time, or the last time, in the years you choose';
 }
 
 /** A new folder: First Name starts again (the names file is read again if it is another one). */
@@ -3229,11 +3230,15 @@ new ResizeObserver(() => drawNameChart()).observe($('fnChartCanvas'));
 //
 //   Starts / Ends with is the same list of only the names that start with some letters, end with some, or both.  Show puts all of them
 //   on the map, added together as if they were one name, as Mar* or *lyn; those can be typed in the other windows too.
+//
+//   New / Vanished is the same list of the names whose first year in the file (New), or last (Vanished), is one of the years chosen, with that
+//   year and their babies in all the years.  Names there in the file's first year are not new; those there in its last have not vanished.
 const LIST_ROW_PX = 21;
 let nameListMost = false;           // The open list shows the most popular first (Rising / Falling: the names that rose).
 let nameListMoves = false;          // The open list is Rising / Falling.
 let nameListPart = false;           // The open list is Starts / Ends with.
-let nameListRows = [];              // [{name, count}], in the order shown; Rising / Falling: {name, from, to, change}.
+let nameListNews = false;           // The open list is New / Vanished (nameListMost: New).
+let nameListRows = [];              // [{name, count}], in the order shown; Rising / Falling: {name, from, to, change}; New / Vanished: {name, year, count}.
 let nameListSort = 0;               // 0 = by count, 2 = by count the other way round, 1 = by name A-Z, -1 = Z-A.
 let nameListAt = -1;                // The row chosen, or -1.
 let nameListSeq = 0;                // Raised with each filling (and on closing), so an older answer is dropped.
@@ -3246,13 +3251,14 @@ function currentNameYears() {
   return [nameLastFrom, nameLastTo].map((y) => Math.max(nameIdx.firstYear, Math.min(nameIdx.lastYear, y)));
 }
 
-async function showNameList(most, moves = false, part = false) {
+async function showNameList(most, moves = false, part = false, news = false) {
   if (!data || nameLayer < 0) return;
   if (nameListOpen()) {
-    if (nameListMoves === moves && nameListPart === part && (moves || part || nameListMost === most)) { closeNameList(); return; }  // The same button again closes the list.
+    if (nameListMoves === moves && nameListPart === part && nameListNews === news && (moves || part || news || nameListMost === most)) { closeNameList(); return; }  // The same button again closes the list.
     nameListMost = most;
     nameListMoves = moves;
     nameListPart = part;
+    nameListNews = news;
     nameListSort = 0;
     showNameListTitle();
     if (part) $('nlStart').focus();
@@ -3262,6 +3268,7 @@ async function showNameList(most, moves = false, part = false) {
   nameListMost = most;
   nameListMoves = moves;
   nameListPart = part;
+  nameListNews = news;
   nameListSort = 0;
   showNameListTitle();
   nameListRows = [];
@@ -3294,27 +3301,31 @@ async function showNameList(most, moves = false, part = false) {
 }
 
 function showNameListTitle() {
-  $('nlTitle').textContent = nameListPart ? 'Starts / Ends with' : nameListMoves ? (nameListMost ? 'Rising names' : 'Falling names') : nameListMost ? 'Most popular names' : 'Least popular names';
+  $('nlTitle').textContent = nameListPart ? 'Starts / Ends with' : nameListNews ? (nameListMost ? 'New names' : 'Vanished names') : nameListMoves ? (nameListMost ? 'Rising names' : 'Falling names') : nameListMost ? 'Most popular names' : 'Least popular names';
   showListButtons();
-  $('nlPanel').classList.toggle('moves', nameListMoves);
+  $('nlPanel').classList.toggle('moves', nameListMoves || nameListNews);     // Wider, with more columns.
   $('nlPanel').classList.toggle('part', nameListPart);
   $('nlPart').hidden = $('nlGo').hidden = !nameListPart;
-  $('nlDirs').hidden = $('nlYear0').hidden = $('nlYear1').hidden = !nameListMoves;
+  $('nlDirs').hidden = $('nlYear1').hidden = !nameListMoves && !nameListNews;
+  $('nlYear0').hidden = !nameListMoves;
+  $('nlRisingText').textContent = nameListNews ? 'New' : 'Rising';
+  $('nlFallingText').textContent = nameListNews ? 'Vanished' : 'Falling';
   $(nameListMost ? 'nlRising' : 'nlFalling').checked = true;
-  $('nlByCount').title = nameListMoves ? 'Sort by the change in babies per 10,000 of that sex; again to reverse' : 'Sort by the number of babies; again to reverse';
+  $('nlByCount').title = nameListNews ? 'Sort by the babies in all the years of the file; again to reverse' : nameListMoves ? 'Sort by the change in babies per 10,000 of that sex; again to reverse' : 'Sort by the number of babies; again to reverse';
   showNameListSort();
 }
 
 /** The button of the open list is down. */
 function showListButtons() {
   const open = nameListOpen();
-  ui.least.setAttribute('aria-pressed', String(open && !nameListMoves && !nameListPart && !nameListMost));
-  ui.most.setAttribute('aria-pressed', String(open && !nameListMoves && !nameListPart && nameListMost));
+  ui.least.setAttribute('aria-pressed', String(open && !nameListMoves && !nameListPart && !nameListNews && !nameListMost));
+  ui.most.setAttribute('aria-pressed', String(open && !nameListMoves && !nameListPart && !nameListNews && nameListMost));
   ui.moves.setAttribute('aria-pressed', String(open && nameListMoves));
   ui.part.setAttribute('aria-pressed', String(open && nameListPart));
+  ui.news.setAttribute('aria-pressed', String(open && nameListNews));
 }
 
-/** Rising or Falling was chosen. */
+/** Rising or Falling (New or Vanished) was chosen. */
 function chooseMoves(rising) {
   nameListMost = rising;
   nameListSort = 0;
@@ -3325,8 +3336,8 @@ function chooseMoves(rising) {
 /** The arrow is on the button the list is sorted by: up = A-Z or the fewest first, down = Z-A or the most first. */
 function showNameListSort() {
   $('nlByName').textContent = 'Name' + (nameListSort === 1 ? ' ▲' : nameListSort === -1 ? ' ▼' : '');
-  const biggestFirst = nameListMoves ? nameListSort === 0 : nameListMostFirst();
-  $('nlByCount').textContent = (nameListMoves ? 'Change' : 'Count') + (Math.abs(nameListSort) === 1 ? '' : biggestFirst ? ' ▼' : ' ▲');
+  const biggestFirst = nameListMoves || nameListNews ? nameListSort === 0 : nameListMostFirst();
+  $('nlByCount').textContent = (nameListMoves ? 'Change' : nameListNews ? 'Babies' : 'Count') + (Math.abs(nameListSort) === 1 ? '' : biggestFirst ? ' ▼' : ' ▲');
 }
 
 /** By count: the most first? */
@@ -3354,6 +3365,7 @@ async function updateNameList() {
   if (!nameListOpen() || !nameIdx || place.disabled) return;
   const [y0, y1] = currentNameYears(), seq = ++nameListSeq;
   if (nameListMoves) { await updateMoves(place.selectedIndex - 1, y0, y1, seq); return; }
+  if (nameListNews) { await updateNews(place.selectedIndex - 1, y0, y1, seq); return; }
   const part = nameListPart ? { start: partText('nlStart'), end: partText('nlEnd') } : undefined, none = nameListPart && !part.start && !part.end;
   $('nlGo').disabled = true;                                 // Until the list is there.
   const r = none ? { names: [] } : await namesRequest('totals', { state: place.selectedIndex - 1, sex: $('nlGirls').checked ? NAME_GIRLS : NAME_BOYS, y0, y1, most: nameListMostFirst(), sort: nameListSort === 2 ? 0 : nameListSort, part });
@@ -3402,8 +3414,22 @@ async function updateMoves(state, y0, y1, seq) {
   $('nlInfo').textContent = y0 < y1 ? `${nameNum(nameListRows.length, 0)} names ${nameListMost ? 'rose' : 'fell'}, per 10,000 ${sex === NAME_GIRLS ? 'girls' : 'boys'}` : 'Choose two different years.';
 }
 
+/** Fill the New / Vanished list. */
+async function updateNews(state, y0, y1, seq) {
+  const r = await namesRequest('news', { state, sex: $('nlGirls').checked ? NAME_GIRLS : NAME_BOYS, y0, y1, isNew: nameListMost, sort: nameListSort });
+  if (seq !== nameListSeq) return;
+  nameListRows = r.names.map((name, i) => ({ name, year: r.years[i], count: r.counts[i] }));
+  nameListAt = -1;
+  $('nlList').scrollTop = 0;
+  $('nlYear1').textContent = nameListMost ? 'First' : 'Last';
+  drawNameList();
+  $('nlInfo').textContent = `${y0 === y1 ? y0 : `${y0} to ${y1}`}: ${nameNum(nameListRows.length, 0)} ${nameListMost ? 'new' : 'vanished'} ${nameListRows.length === 1 ? 'name' : 'names'}\n` +
+    'Babies: all years.  Under 5 in a state: not in the file.';
+}
+
 /** The figures of a row of the list, from left to right. */
 function listFigures(r) {
+  if (r.year !== undefined) return [String(r.year), nameNum(r.count, 0)];
   if (r.change === undefined) return [nameNum(r.count, 0)];
   const few = (n) => (n > 0 ? nameNum(n, 0) : '<5');
   return [few(r.from), few(r.to), (r.change < 0 ? '−' : '+') + nameShareText(Math.abs(r.change))];
@@ -3487,6 +3513,7 @@ $('nlPlace').onchange = updateNameList;
 $('nlGirls').onchange = $('nlBoys').onchange = updateNameList;
 ui.moves.onclick = () => showNameList(true, true);
 ui.part.onclick = () => showNameList(true, false, true);
+ui.news.onclick = () => showNameList(true, false, false, true);
 $('nlStart').oninput = $('nlEnd').oninput = updateNameList;
 $('nlGo').onclick = showListedPart;
 $('nlPanel').addEventListener('keydown', (e) => {            // Enter is Show in Starts / Ends with (on a button or in an open list it is theirs).

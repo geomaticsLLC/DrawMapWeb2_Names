@@ -5,7 +5,7 @@ first names, and the replacement for DrawMapWeb_Names. It reads `DrawMap_Names2.
 `DrawMap_Names2.txt`) and has the same tools as the Windows program:
 
 - **Name**, **Least popular**, **Most popular**, **Compare names**, **Birth year**, **Starts / Ends with**,
-  **Rising / Falling** and **Top name by state**, eight buttons on the map at its upper left corner (see [First names](#first-names-names_file) below)
+  **Rising / Falling**, **New / Vanished** and **Top name by state**, nine buttons on the map at its upper left corner (see [First names](#first-names-names_file) below)
 - Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev and Next&gt;, Window (zoom to a window)
   and Drag; the mouse wheel zooms and dragging moves the map
 - **Tools ▾**: Shortcuts…, ID, MapTips ▸ (when a layer has `LAYERn_MAPTIP`) and Bookmarks…
@@ -84,6 +84,11 @@ first, for a state (at first the one at the center of the map) or All. Each row 
 and the change in babies per 10,000 girls or boys, so years and states with more births compare fairly. `<5` means
 fewer than 5 babies, not in the file; it counts as zero. **Name** and **Change** above the list sort it, and a second
 click reverses the order. A click on a name shows its map and trend chart, as in the other lists.
+
+**New / Vanished** lists the names whose first year in the file (**New**), or last (**Vanished**), is one of the years
+chosen, for a state or All, with that year and their babies in all the years, the most first. Names already there in the
+file's first year are not new, and names still there in its last year have not vanished. A name given to fewer than 5
+babies in a state in a year is not in the file, so a vanished name may only have become rare.
 
 **Top name by state** colors each state by its most popular girls' or boys' name in one year and writes the name on it.
 The slider, or the **Year** drop-down list above it, picks the year, any year in the file. The names that are first in the most states, up to eight, have a color
