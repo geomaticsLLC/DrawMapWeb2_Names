@@ -25,7 +25,7 @@ self.onmessage = async (e) => {
     if (m.type === 'load') self.postMessage({ type: 'loaded', id: m.id, ...(await load(m.desc)) });
     else if (m.type === 'lookup') self.postMessage({ type: 'lookedUp', id: m.id, ...lookup(m.names) });
     else if (m.type === 'stats') self.postMessage({ type: 'stats', id: m.id, stats: allStates(m.ids, m.sex, m.y0, m.y1), otherSex: m.withOther ? anyState(m.ids, 1 - m.sex, m.y0, m.y1) : false });
-    else if (m.type === 'totals') self.postMessage({ type: 'totals', id: m.id, ...nameTotals(m.state, m.sex, m.y0, m.y1, m.most, m.sort || 0) });
+    else if (m.type === 'totals') self.postMessage({ type: 'totals', id: m.id, ...nameTotals(m.state, m.sex, m.y0, m.y1, m.most, m.sort || 0, m.part) });
     else if (m.type === 'moves') self.postMessage({ type: 'moves', id: m.id, ...nameMoves(m.state, m.sex, m.y0, m.y1, m.rising, m.sort || 0) });
     else if (m.type === 'tops') self.postMessage({ type: 'tops', id: m.id, ...topNames(m.sex) });
     else if (m.type === 'yearTops') self.postMessage({ type: 'yearTops', id: m.id, names: yearTops(m.state, m.sex) });
@@ -181,15 +181,46 @@ function summary() {
   return { firstYear: idx.firstYear, lastYear: idx.lastYear, states: idx.states, numNames: idx.names.length, numRecords: idx.recName.length, linesSkipped: idx.linesSkipped, ms: idx.ms };
 }
 
-/** The names typed (case ignored): their numbers and spellings in the file, and those not in it. */
+/** The names typed (case ignored): their numbers, how they are spelled in the file, and those not in it.  Mar* is every name that
+ *  starts with Mar, *lyn every name that ends with lyn, and Mar*n one that does both; it is spelled as typed. */
 function lookup(names) {
-  const ids = [], unknown = [];
+  const ids = new Set(), spelled = [], unknown = [];
   for (const t of names) {
+    const part = t.split('*').map((s) => s.trim());
+    if (part.length === 2 && part.join('')) {
+      const start = part[0].toUpperCase(), end = part[1].toUpperCase();
+      let any = false;
+      for (let i = 0; i < idx.names.length; i++) if (hasParts(i, start, end)) { ids.add(i); any = true; }
+      const title = capital(part[0]) + '*' + part[1].toLowerCase();
+      if (!any) unknown.push(t);
+      else if (!spelled.includes(title)) spelled.push(title);
+      continue;
+    }
     const id = idx.nameIds.get(t.trim().toUpperCase());
-    if (id === undefined) unknown.push(t);
-    else if (!ids.includes(id)) ids.push(id);
+    if (id === undefined) { unknown.push(t); continue; }
+    ids.add(id);
+    if (!spelled.includes(idx.names[id])) spelled.push(idx.names[id]);
   }
-  return { ids, spelled: ids.map((i) => idx.names[i]), unknown };
+  return { ids: [...ids], spelled, unknown };
+}
+
+function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); }
+
+/** The names in capital letters. */
+function nameKeys() { return idx.keys || (idx.keys = idx.names.map((t) => t.toUpperCase())); }
+
+/** Does name i start with start and end with end (capital letters; '': any)? */
+function hasParts(i, start, end) { const k = nameKeys()[i]; return k.startsWith(start) && k.endsWith(end); }
+
+/** For each name of the file, 1 if it is one of ids (kept for the next call with the same ids). */
+let chosenIds = null, chosenFlags = null;
+function flagsOf(ids) {
+  if (chosenIds !== ids) {
+    chosenFlags = new Uint8Array(idx.names.length);
+    for (const i of ids) chosenFlags[i] = 1;
+    chosenIds = ids;
+  }
+  return chosenFlags;
 }
 
 function groupOf(state, sex, year) { return (state * 2 + sex) * idx.numYears + (year - idx.firstYear); }
@@ -206,12 +237,13 @@ function stat(ids, state, sex, y0, y1, sums) {
   if (a > b) return result;
   const { groupStart: gs, recName: rn, recCount: rc } = idx;
   if (a === b && state >= 0) {                                          // One year: the group's own counts.
+    const chosen = flagsOf(ids);
     const g = groupOf(state, sex, a);
     result.total = idx.groupTotal[g];
-    for (let r = gs[g]; r < gs[g + 1]; r++) if (ids.includes(rn[r])) result.count += rc[r];
+    for (let r = gs[g]; r < gs[g + 1]; r++) if (chosen[rn[r]]) result.count += rc[r];
     if (result.count === 0) return result;
     result.rank = 1;
-    for (let r = gs[g]; r < gs[g + 1]; r++) if (rc[r] > result.count && !ids.includes(rn[r])) result.rank++;
+    for (let r = gs[g]; r < gs[g + 1]; r++) if (rc[r] > result.count && !chosen[rn[r]]) result.rank++;
     return result;
   }
   sums.fill(0);                                           // Several years or states: add up every name first.
@@ -248,8 +280,9 @@ function byYear(ids, state, sex) {
 
 /** The Least and Most popular lists: every name with its babies in a state (-1: all of them) over the years
  *  y0 to y1, the most (or the fewest) first and equal counts A-Z; or by name
- *  (sort 1: A-Z, -1: Z-A): {names, counts}. */
-function nameTotals(state, sex, y0, y1, most, sort) {
+ *  (sort 1: A-Z, -1: Z-A): {names, counts, total}.  part {start, end}: only the names that start and end so (Starts / Ends with);
+ *  total is the babies of every name. */
+function nameTotals(state, sex, y0, y1, most, sort, part) {
   const sums = new Float64Array(idx.names.length);
   for (let s = state < 0 ? 0 : state; s <= (state < 0 ? idx.states.length - 1 : state); s++) {
     for (let y = Math.max(y0, idx.firstYear); y <= Math.min(y1, idx.lastYear); y++) {
@@ -257,17 +290,20 @@ function nameTotals(state, sex, y0, y1, most, sort) {
       for (let r = idx.groupStart[g]; r < idx.groupStart[g + 1]; r++) sums[idx.recName[r]] += idx.recCount[r];
     }
   }
-  const found = [];
-  for (let i = 0; i < sums.length; i++) if (sums[i] > 0) found.push(i);
+  const found = [], start = part ? part.start.toUpperCase() : '', end = part ? part.end.toUpperCase() : '';
+  let total = 0;
+  for (let i = 0; i < sums.length; i++) {
+    total += sums[i];
+    if (sums[i] > 0 && (!part || hasParts(i, start, end))) found.push(i);
+  }
   if (sort) found.sort((a, b) => sort * byName(a, b));
   else found.sort((a, b) => (most ? sums[b] - sums[a] : sums[a] - sums[b]) || byName(a, b));
-  return { names: found.map((i) => idx.names[i]), counts: found.map((i) => sums[i]) };
+  return { names: found.map((i) => idx.names[i]), counts: found.map((i) => sums[i]), total };
 }
 
 /** The A-Z order of two names of the file (case ignored). */
 function byName(a, b) {
-  if (!idx.keys) idx.keys = idx.names.map((t) => t.toUpperCase());
-  const p = idx.keys[a], q = idx.keys[b];
+  const keys = nameKeys(), p = keys[a], q = keys[b];
   return p < q ? -1 : p > q ? 1 : 0;
 }
 

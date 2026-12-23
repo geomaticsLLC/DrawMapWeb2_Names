@@ -4,8 +4,8 @@ DrawMap Names2 in a web browser: the browser copy of DrawMapPC_Names2, the simpl
 first names, and the replacement for DrawMapWeb_Names. It reads `DrawMap_Names2.cfg` (or
 `DrawMap_Names2.txt`) and has the same tools as the Windows program:
 
-- **Name**, **Least popular**, **Most popular**, **Compare names**, **Rising / Falling** and **Top name by state**, six
-  buttons on the map at its upper left corner (see [First names](#first-names-names_file) below)
+- **Name**, **Least popular**, **Most popular**, **Compare names**, **Birth year**, **Starts / Ends with**,
+  **Rising / Falling** and **Top name by state**, eight buttons on the map at its upper left corner (see [First names](#first-names-names_file) below)
 - Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev and Next&gt;, Window (zoom to a window)
   and Drag; the mouse wheel zooms and dragging moves the map
 - **Tools ▾**: Shortcuts…, ID, MapTips ▸ (when a layer has `LAYERn_MAPTIP`) and Bookmarks…
@@ -68,6 +68,16 @@ Typing letters goes to the next name that starts with them. The same button agai
 **Compare names** puts two girls' or two boys' names in one chart, a line for each, for a state or for all the states
 added together (All). It starts with the state at the center of the map. The key gives each name's babies in the
 years chosen, which are the same years as in the other windows. The map does not change.
+
+**Birth year** tells when the people with a name were born, and so about how old they are, for all the states together (All,
+at first) or one state. The chart has every year in the file, with the middle half of the babies in a pale band, and the
+text gives those years, the ages this year, the middle year and the year with the most. The file has only births, so
+people who have died count too. The map does not change.
+
+**Starts / Ends with** lists the names that start with some letters, end with some, or both, with their babies and
+their share of all the girls or boys. The list changes as you type. **Show** (or Enter) shades the map and draws the trend
+chart for all of them, added together as if they were one name; a click on a name shows only that one. Together they are
+called `Mar*`, `*lyn` or `Mar*n`, which can also be typed in the Name, Compare names and Birth year windows.
 
 **Rising / Falling** lists the names that gained or lost the most from the first year to the last, the biggest change
 first, for a state (at first the one at the center of the map) or All. Each row has the name's babies in the two years

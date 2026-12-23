@@ -228,9 +228,9 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 #fnPanel select { font: inherit; }
 #fnInfo { margin: 6px 0 0; min-height: 2.6em; white-space: pre-wrap; }
 /* Show, the button the Enter key presses: bold, and a darker gray than the others. */
-#fnPanel #fnGo { font-weight: bold; background: #b4b4b4; border: 1px solid #666; border-radius: 3px; }
-#fnPanel #fnGo:hover:enabled, #fnPanel #fnGo:active:enabled { background: #a2a2a2; }
-#fnPanel #fnGo:disabled { color: #666; border-color: #999; }
+:is(#fnGo, #byGo, #nlGo) { font-weight: bold; background: #b4b4b4; border: 1px solid #666; border-radius: 3px; }
+:is(#fnGo, #byGo, #nlGo):hover:enabled, :is(#fnGo, #byGo, #nlGo):active:enabled { background: #a2a2a2; }
+:is(#fnGo, #byGo, #nlGo):disabled { color: #666; border-color: #999; }
 #fnChartPanel { width: 640px; height: 324px; min-width: 380px; min-height: 230px; resize: both; overflow: hidden; }   /* Drag its lower right corner to resize it. */
 #fnChartInfo { padding: 4px 10px; white-space: pre-wrap; font-size: 0.92em; }
 #fnChartCanvas { display: block; width: 100%; flex: 1 1 0; min-height: 0; touch-action: none; cursor: crosshair; border-top: 1px solid #ccc; }
@@ -246,11 +246,13 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 #nlPanel { width: 230px; height: 388px; min-width: 200px; min-height: 220px; resize: both; overflow: hidden; }
 #nlPanel .nlChoices { display: flex; align-items: center; gap: 8px; padding: 6px 8px 2px; }
 #nlPanel .nlChoices[hidden] { display: none; }
-#nlPlace, #cpPlace { font: inherit; width: 48px; }
-#nlInfo { padding: 2px 10px 4px; }
+#nlPlace, #cpPlace, #byPlace { font: inherit; width: 48px; }
+#nlInfo { white-space: pre-line; padding: 2px 10px 4px; }
+#nlPanel.part { min-width: 290px; }
+#nlPart input { font: inherit; flex: 1 1 0; min-width: 40px; }
 #nlPanel .nlSorts { display: flex; }
 #nlPanel .nlSorts button { flex: 3; font: inherit; padding: 3px 10px; text-align: left; background: #f0f0f0; border: 1px solid #ccc; border-bottom: 0; cursor: pointer; }
-#nlPanel .nlSorts button + button { flex: 2; text-align: right; border-left: 0; }
+#nlPanel .nlSorts button ~ button { flex: 2; text-align: right; border-left: 0; }
 #nlPanel .nlSorts button:hover { background: #e3eefa; }
 #nlList { position: relative; flex: 1 1 0; min-height: 0; overflow-y: auto; border-top: 1px solid #ccc; border-bottom: 1px solid #ccc; }
 #nlList:focus-visible { outline: 2px solid #3b84d6; outline-offset: -2px; }
@@ -299,9 +301,9 @@ select.tight option { padding: 0 4px; }
 #tnInfo { padding: 2px 10px 4px; min-height: 1.3em; }
 
 /* Compare names. */
-#cpPanel { width: 580px; height: 380px; min-width: 400px; min-height: 290px; resize: both; overflow: hidden; }
-#cpPanel .cpRow { display: flex; align-items: center; gap: 8px; padding: 6px 10px 0; }
-#cpPanel .cpRow input[type=text] { font: inherit; width: 150px; min-width: 60px; }
+#cpPanel, #byPanel { width: 580px; height: 380px; min-width: 400px; min-height: 290px; resize: both; overflow: hidden; }
+#cpPanel .cpRow, #byPanel .cpRow { display: flex; align-items: center; gap: 8px; padding: 6px 10px 0; }
+#cpPanel .cpRow input[type=text], #byPanel .cpRow input[type=text] { font: inherit; width: 150px; min-width: 60px; }
 #cpPanel .cpYears { margin-left: 10px; }
-#cpInfo { padding: 6px 10px 4px; white-space: pre-wrap; font-size: 0.92em; }
-#cpCanvas { display: block; width: 100%; flex: 1 1 0; min-height: 0; touch-action: none; cursor: crosshair; border-top: 1px solid #ccc; }
+#cpInfo, #byInfo { padding: 6px 10px 4px; white-space: pre-wrap; font-size: 0.92em; }
+#cpCanvas, #byCanvas { display: block; width: 100%; flex: 1 1 0; min-height: 0; touch-action: none; cursor: crosshair; border-top: 1px solid #ccc; }

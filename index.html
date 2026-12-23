@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="published" content="20261223:06">
+  <meta name="published" content="20261223:06.1">
   <title>DrawMap Names2</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/app.css?v=12">
+  <link rel="stylesheet" href="css/app.css?v=13">
 </head>
 <body>
   <div id="toolbar" role="toolbar" aria-label="Map tools">
@@ -58,6 +58,8 @@
       <button type="button" id="btnLeast" aria-pressed="false" disabled>Least popular</button>
       <button type="button" id="btnMost" aria-pressed="false" disabled>Most popular</button>
       <button type="button" id="btnCompare" aria-pressed="false" disabled>Compare names</button>
+      <button type="button" id="btnBirth" aria-pressed="false" disabled>Birth year</button>
+      <button type="button" id="btnPart" aria-pressed="false" disabled>Starts / Ends with</button>
       <button type="button" id="btnMoves" aria-pressed="false" disabled>Rising / Falling</button>
       <button type="button" id="btnTop" aria-pressed="false" disabled>Top name by state</button>
     </div>
@@ -84,7 +86,7 @@
     <div id="fnPanel" class="toolPanel" hidden>
       <div class="mkHead"><span>First Name</span><button type="button" id="fnClose" title="Cancel: end First Name">&#10005;</button></div>
       <div class="fnBody">
-        <p class="fnHint">Type a first name. Join spellings with + to add them together. For example: Catherine + Katherine</p>
+        <p class="fnHint">Type a first name. Join spellings with + to add them together. For example: Catherine + Katherine. Mar* is every name that starts with Mar.</p>
         <div class="fnRow"><label for="fnText">Name</label><input id="fnText" type="text" autocomplete="off" spellcheck="false"></div>
         <div class="fnRow"><span class="fnLabel"></span><label><input type="radio" name="fnSex" id="fnGirls" checked> Girls</label><label><input type="radio" name="fnSex" id="fnBoys"> Boys</label></div>
         <div class="fnRow"><label for="fnFrom">Years</label><input id="fnFrom" type="number" step="1" disabled><span>to</span><input id="fnTo" type="number" step="1" disabled></div>
@@ -99,11 +101,12 @@
       <div class="nlChoices"><select id="nlPlace" class="tight" aria-label="State" disabled></select><label><input type="radio" name="nlSex" id="nlGirls" checked> Girls</label><label><input type="radio" name="nlSex" id="nlBoys"> Boys</label></div>
       <div class="nlChoices"><label for="nlFrom">Years</label><input id="nlFrom" type="number" step="1" aria-label="First year" disabled><span>to</span><input id="nlTo" type="number" step="1" aria-label="Last year" disabled></div>
       <div id="nlDirs" class="nlChoices" hidden><label><input type="radio" name="nlDir" id="nlRising" checked> Rising</label><label><input type="radio" name="nlDir" id="nlFalling"> Falling</label></div>
+      <div id="nlPart" class="nlChoices" hidden><label for="nlStart">Starts with</label><input id="nlStart" type="text" autocomplete="off" spellcheck="false"><label for="nlEnd">ends with</label><input id="nlEnd" type="text" autocomplete="off" spellcheck="false"></div>
       <div id="nlInfo" aria-live="polite"></div>
       <div class="nlSorts"><button type="button" id="nlByName" title="Sort by name, A to Z; click again for Z to A">Name</button><span id="nlYear0" hidden></span><span id="nlYear1" hidden></span><button type="button" id="nlByCount" title="Sort by the number of babies; click again to reverse">Count</button></div>
       <div id="nlList" role="listbox" tabindex="0" aria-label="Names and their number of babies"><div id="nlRows" role="presentation"></div></div>
       <div id="nlNote">Click a name for its trend chart.</div>
-      <div class="mkButtons"><button type="button" id="nlCancel">Cancel</button></div>
+      <div class="mkButtons"><button type="button" id="nlGo" hidden disabled>Show</button><button type="button" id="nlCancel">Cancel</button></div>
     </div>
     <!-- Compare names: two girls' or two boys' names in one chart. -->
     <div id="cpPanel" class="toolPanel" hidden>
@@ -114,6 +117,15 @@
       <div id="cpInfo" aria-live="polite"></div>
       <canvas id="cpCanvas"></canvas>
       <div class="mkButtons"><button type="button" id="cpGo" disabled>Compare</button><button type="button" id="cpCancel">Cancel</button></div>
+    </div>
+    <!-- Birth year: when the people with a name were born. -->
+    <div id="byPanel" class="toolPanel" hidden>
+      <div class="mkHead"><span>Birth year</span><button type="button" id="byClose" title="Cancel: close the window">&#10005;</button></div>
+      <div class="cpRow"><label for="byName">Name</label><input id="byName" type="text" autocomplete="off" spellcheck="false"></div>
+      <div class="cpRow"><select id="byPlace" class="tight" aria-label="State" disabled></select><label><input type="radio" name="bySex" id="byGirls" checked> Girls</label><label><input type="radio" name="bySex" id="byBoys"> Boys</label></div>
+      <div id="byInfo" aria-live="polite"></div>
+      <canvas id="byCanvas"></canvas>
+      <div class="mkButtons"><button type="button" id="byGo" disabled>Show</button><button type="button" id="byCancel">Cancel</button></div>
     </div>
     <!-- Top name by state: each state's most popular name in the year of the slider, on the map. -->
     <div id="tnPanel" class="toolPanel" hidden>
@@ -195,6 +207,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=12"></script>
+  <script type="module" src="js/app.js?v=13"></script>
 </body>
 </html>
