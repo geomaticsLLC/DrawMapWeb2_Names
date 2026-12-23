@@ -97,7 +97,7 @@ export class HttpFolder {
     // A files.json entry may give a url: the file is read from there (e.g. the map data of the
     // DrawMap site, so this site keeps only its own DrawMap_LinesAndPoints.txt).
     const url = e && e.url ? new URL(e.url, this.base).href : this.base + encodeURIComponent(name);
-    return { kind: 'http', url, size: e ? e.size : 0 };
+    return { kind: 'http', url, size: e ? e.size : 0, hash: e && e.hash, head: e && e.head };     // hash, head: see keep.js.
   }
   async dir(name) {
     return new HttpFolder(this.base + encodeURIComponent(name) + '/', name, this.site);
@@ -158,7 +158,7 @@ export async function readText(desc) {
 /**
  * Find a Shape file named in the configuration and the files beside it.  Only the file name
  * counts: it is looked for in the folder, then its subfolders (breadth first, MAX_DEPTH levels).
- * Returns {folderPath, shp, shpz, shx, dbf, prj, cpg, labels, colors} (descriptors; missing ones are null) or null.
+ * Returns {folderPath, shp, shpz, namesz, shx, dbf, prj, cpg, labels, colors} (descriptors; missing ones are null) or null.
  */
 const MAX_DEPTH = 3;
 const MAX_FOLDERS = 2000;
@@ -181,6 +181,7 @@ export async function findShapeFile(root, shapePath, cache) {
           shp: await folder.file(match.name),
           shx: await companion('.shx'),
           shpz: await companion('.shpz'),       // Compact copy of the .shp (tools/make-packed.ps1), read instead of it.
+          namesz: await companion('.namesz'),   // Compact copy of a names file (DrawMapWeb_Names2\tools\make-names-packed.ps1).
           dbf: await companion('.dbf'),
           prj: await companion('.prj'),
           cpg: await companion('.cpg'),

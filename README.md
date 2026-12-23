@@ -30,8 +30,16 @@ on your own computer that holds the configuration file and the files it names). 
 run `tools/make-packed.ps1` (when it is a Shape file) and `tools/make-manifest.ps1`, then `tools/set-version.ps1`. Then push. Anything in `data/` can be
 downloaded by anyone.
 
-The layers are downloaded at the same time, and a layer drawn only when zoomed in (`LAYERn_MAX_SCALE`, here
-the small streams) after the map is on the screen; until then the status bar says `loading...` for it.
+The states (the layer with `LAYERn_NAMES_FILE`, 1 MB) are downloaded first; the map is then on the screen and every button
+works. The other layers follow one after another, those the map shows first and the smallest first, and layers that are
+turned off or drawn only when zoomed in (`LAYERn_MAX_SCALE`, here the small streams) last. Until then the status bar says
+`loading...` for them. They wait while the names are being read. Without a `NAMES_FILE`, only the layers with
+`LAYERn_MAX_SCALE` come later.
+
+The files are kept in the browser (`js/keep.js`), so a later visit does not download them again. `data/us/files.json`,
+which is always asked for again, has a hash of each file; a file whose hash has changed is downloaded again. The browser may
+remove the kept files when room is short, and Safari removes them after about a week without a visit; they are then
+downloaded again. DrawMapPhone_Names2 shares the same copies in the same browser.
 
 ## First names (NAMES_FILE)
 
@@ -137,6 +145,11 @@ matched again), and it is read as fast (about 3 s). Any `NAMES_FILE` that starts
 is unpacked as it is read, with the browser's own `DecompressionStream`; a plain text file still
 works. After a new Social Security file, make the .gz again with any gzip tool (for example 7-Zip,
 format gzip).
+
+`COMBINED-Sorted.txt.gz.namesz` (9.3 MB) is a compact copy of the same figures, and the page reads that instead: a third
+of the download, and read in about 0.1 s. After a new names file, run `tools/make-names-packed.ps1` to make it again, then
+`tools/make-manifest.ps1` here and in DrawMapPhone_Names2. If it is missing, or was made from another names file, the page
+reads the names file itself.
 
 The names come from the Social Security Administration: *Baby Names from Social Security Card
 Applications – Data by State and District of Columbia*, `namesbystate.zip` from
@@ -484,8 +497,9 @@ Bookmarks are kept between sessions:
 | `js/config.js` | Reads `DrawMap_Names2.cfg`, with the same keys and checks as the Windows program. |
 | `js/geo.js` | UTM, Web Mercator and State Plane to Lat/Lon, and geodetic distance. |
 | `js/sources.js` | Folder access and remembering the folder between visits. |
+| `js/keep.js` | Keeps the published data files in the browser for the next visit. |
 | `js/testhooks.js`, `tools/devserver.ps1` | Testing on this computer only (`?testdata`). |
 | `tools/make-packed.ps1` | Writes the compact `.shpz` copy of each Shape file in `data/`, which the page downloads instead (about a fifth of the size; points within 6 cm). Without it, or when it was made from another `.shp`, the page reads the `.shp`. |
-| `tools/make-names-packed.ps1` | Writes the compact `.namesz` copy of the names file in `data/`, which DrawMapPhone_Names2 reads instead of the names file (a third of the size, the same figures). Run it after replacing the names file, before `make-manifest.ps1` here and in DrawMapPhone_Names2. |
+| `tools/make-names-packed.ps1` | Writes the compact `.namesz` copy of the names file in `data/`, which the page and DrawMapPhone_Names2 read instead of the names file (a third of the size, the same figures). Run it after replacing the names file, before `make-manifest.ps1` here and in DrawMapPhone_Names2. |
 | `tools/make-manifest.ps1` | Writes `files.json`, the list of the files in `data/`. |
 | `tools/set-version.ps1` | Raises the `?v=N` number and writes the date and hour of publishing, before each release. |

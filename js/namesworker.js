@@ -13,6 +13,8 @@
 //   is therefore "fewer than 5", never 0, and the totals (and so the shares) are of the babies whose
 //   names are in the file.
 
+import { keptFetch } from './keep.js?v=15';
+
 const ALL_STATES = -2;       // For stat: all the states added together (as in app.js).
 const BOYS = 0, GIRLS = 1;
 const CHUNK = 8 * 1024 * 1024;
@@ -94,11 +96,79 @@ class GrowI32 {
   push(v) { if (this.n === this.a.length) { const b = new Int32Array(this.a.length * 2); b.set(this.a); this.a = b; } this.a[this.n++] = v; }
 }
 
-/** Read the names file and group its records by state, sex and year. */
+/**
+ * The index from the compact copy of the names file, <names file>.namesz (DrawMapWeb_Names2\tools\make-names-packed.ps1
+ * writes it and says how it is laid out).  null when it cannot be used (made from another names file, or damaged): the names file is read then.
+ */
+async function loadPacked(desc, t0) {
+  if (typeof DecompressionStream !== 'function') return null;
+  const pack = desc.pack, packSize = pack.kind === 'file' ? pack.file.size : pack.size;
+  let b;
+  try {
+    const body = pack.kind === 'file' ? pack.file.stream() : (await keptFetch(pack)).body;
+    let got = 0, reported = -1;
+    const counted = new TransformStream({
+      transform(chunk, ctrl) {
+        got += chunk.length;
+        const percent = Math.min(100, Math.floor(100 * got / Math.max(1, packSize)));
+        if (percent > reported) { reported = percent; self.postMessage({ type: 'progress', percent }); }
+        ctrl.enqueue(chunk);
+      },
+    });
+    b = new Uint8Array(await new Response(body.pipeThrough(counted).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  } catch (err) {
+    console.warn(`The compact names file could not be read (${err.message}); reading the names file.`);
+    return null;
+  }
+  const v = new DataView(b.buffer), size = desc.kind === 'file' ? desc.file.size : desc.size;
+  if (b.length < 44 || String.fromCharCode(...b.subarray(0, 8)) !== 'DMNAMES1' || v.getFloat64(8, true) !== size) return null;
+  const [firstYear, numYears, numStates, numNames, n, linesSkipped, nameBytes] = [16, 20, 24, 28, 32, 36, 40].map((p) => v.getInt32(p, true));
+  const utf8 = new TextDecoder('utf-8'), groups = numStates * 2 * numYears;
+  let at = 44 + numStates * 2;
+  const states = Array.from({ length: numStates }, (_, i) => String.fromCharCode(b[44 + 2 * i], b[45 + 2 * i]));
+  const names = utf8.decode(b.subarray(at, at + nameBytes)).split('\n');
+  at += nameBytes;
+  if (names.length !== numNames || n > b.length) return null;
+  const next = () => {
+    let x = b[at++];
+    if (x < 128) return x;
+    x &= 127;
+    for (let shift = 7; ; shift += 7) {
+      const c = b[at++];
+      if (c === undefined) return 0;      // The end of the data: checked below.
+      x |= (c & 127) << shift;
+      if (c < 128) return x;
+    }
+  };
+  const groupStart = new Int32Array(groups + 1), groupTotal = new Float64Array(groups), recName = new Int32Array(n), recCount = new Int32Array(n);
+  for (let g = 0; g < groups; g++) groupStart[g + 1] = groupStart[g] + next();
+  if (groupStart[groups] !== n) return null;
+  for (let g = 0; g < groups; g++) {
+    let id = 0;
+    for (let r = groupStart[g]; r < groupStart[g + 1]; r++) { id += next(); recName[r] = id; }
+    if (id >= numNames) return null;
+  }
+  for (let g = 0; g < groups; g++) {
+    let total = 0;
+    for (let r = groupStart[g]; r < groupStart[g + 1]; r++) { recCount[r] = next(); total += recCount[r]; }
+    groupTotal[g] = total;
+  }
+  if (at !== b.length) return null;
+  return {
+    source: `${desc.name}|${desc.size}|${desc.lastModified || ''}`, firstYear, lastYear: firstYear + numYears - 1, numYears, states, names,
+    nameIds: new Map(names.map((t, i) => [t.toUpperCase(), i])), groupStart, groupTotal, recName, recCount, linesSkipped, ms: Math.round(performance.now() - t0),
+  };
+}
+
+/** Read the names file (or its compact copy) and group its records by state, sex and year. */
 async function load(desc) {
   if (idx && idx.source === `${desc.name}|${desc.size}|${desc.lastModified || ''}`) return summary();
   idx = null;
   const t0 = performance.now();
+  if (desc.pack) {
+    idx = await loadPacked(desc, t0);
+    if (idx) return summary();
+  }
   const src = openSource(desc);
   const decoder = new TextDecoder('utf-8');
   const stateIds = new Map(), stateList = [];

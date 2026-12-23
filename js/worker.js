@@ -1,15 +1,16 @@
 // worker.js - runs in a Web Worker so the page never waits for it.
 //   load     read every layer's Shape file (points, lines, polygons; the compact .shpz copy when there
 //            is one) and keep its features inside the search box (or all of them) as Lat/Lon.  The layers
-//            are read at the same time; those marked later are read after the map is shown (layerLoaded)
+//            are read at the same time; those marked later are read when the page asks for them (readLater, layerLoaded)
 //   render   draw the map for a view into an image (LAYER1 on top)
 //   nearest  the feature drawn nearest a screen position (ID button)
 //   record   one DBF record (ID button)
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=14';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=14';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=15';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=15';
+import { keptFetch, headBytes } from './keep.js?v=15';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -17,12 +18,14 @@ const SUB = 4;                          // Point symbols are placed to 1/4 pixel
 
 let layers = [];                        // Loaded layers, LAYER1 first.
 let searchBox = null;
+let readLater = null;                   // Reads a layer marked later (set by load), when the page asks.
 let loadGen = 0;                        // Raised by each load: the later layers of the folder opened before are dropped.
 
 self.onmessage = async (e) => {
   const m = e.data;
   try {
     if (m.type === 'load') await load(m);
+    else if (m.type === 'readLater') { if (readLater) await readLater(m.layerIndex); }
     else if (m.type === 'render') render(m);
     else if (m.type === 'nearest') nearest(m);
     else if (m.type === 'record') await record(m);
@@ -47,10 +50,13 @@ function openSource(desc) {
   if (desc.kind === 'file') {
     return { size: desc.file.size, read: (s, e) => desc.file.slice(s, e).arrayBuffer() };
   }
+  const head = headBytes(desc);
   return {
     size: desc.size,
     read: async (s, e) => {
       if (e <= s) return new ArrayBuffer(0);
+      if (head && e <= head.length) return head.slice(s, e).buffer;
+      if (desc.hash && s === 0 && e === desc.size) return (await keptFetch(desc)).arrayBuffer();     // A small file, read whole.
       const whole = wholeFiles.get(desc.url);
       if (whole) return (await whole).slice(s, e);
       // no-cache: the browser may keep a copy but checks it is current (files can be replaced).
@@ -131,6 +137,7 @@ async function load(m) {
   const whole = !m.searchBox;
   layers = [];
   searchBox = null;
+  readLater = null;
   const gen = ++loadGen, n = m.layers.length;
   const percents = new Array(n).fill(0), atOnce = m.layers.filter((lc) => !lc.later).length;
   const shapes = new Map();             // Shape files read for this folder: one used by two layers is read once.
@@ -166,6 +173,18 @@ async function load(m) {
   const ex = (extent.maxX - extent.minX) * FRAME_GROWTH / 2, ey = (extent.maxY - extent.minY) * FRAME_GROWTH / 2;
   const frame = { minX: extent.minX - ex, minY: extent.minY - ey, maxX: extent.maxX + ex, maxY: extent.maxY + ey };
   searchBox = frame;
+  // The layers that are drawn only when zoomed in: read when the page asks, once the map shows them.
+  readLater = async (k) => {
+    if (gen !== loadGen || !m.layers[k] || !m.layers[k].later) return;
+    try {
+      const L = await read(k, true);
+      if (gen !== loadGen) return;
+      layers[k] = L;
+      self.postMessage({ type: 'layerLoaded', layerIndex: k, layer: layerFacts(L) });
+    } catch (err) {
+      if (gen === loadGen) self.postMessage({ type: 'layerLoaded', layerIndex: k, message: err.message });
+    }
+  };
   self.postMessage({
     type: 'loaded',
     searchBox: extent,
@@ -173,20 +192,6 @@ async function load(m) {
     elapsedMs: performance.now() - t0,
     layers: layers.map(layerFacts),
   });
-
-  // The layers that are drawn only when zoomed in: now that the map is on the screen.
-  for (let k = 0; k < n; k++) {
-    if (!m.layers[k].later) continue;
-    try {
-      const L = await read(k, true);
-      if (gen !== loadGen) return;
-      layers[k] = L;
-      self.postMessage({ type: 'layerLoaded', layerIndex: k, layer: layerFacts(L) });
-    } catch (err) {
-      if (gen !== loadGen) return;
-      self.postMessage({ type: 'layerLoaded', layerIndex: k, message: err.message });
-    }
-  }
 }
 
 /** What the page needs to know about a loaded layer. */
@@ -367,7 +372,7 @@ async function readPacked(desc, shpSize, box, progress) {
   if (typeof DecompressionStream !== 'function') return null;
   let b;
   try {
-    const body = desc.kind === 'file' ? desc.file.stream() : (await fetchOk(desc.url)).body;
+    const body = desc.kind === 'file' ? desc.file.stream() : (await keptFetch(desc)).body;
     let got = 0, reported = 0;
     const counted = new TransformStream({
       transform(chunk, ctrl) {
@@ -445,12 +450,6 @@ async function readPacked(desc, shpSize, box, progress) {
   partStart.push(to / 2);               // End of the last part.
   featPart.push(partStart.n - 1);       // End of the last feature.
   return { recordsRead: records, coords: all.slice(0, to), partStart: partStart.done(), featPart: featPart.done(), featRec: featRec.done(), featBox: featBox.done() };
-}
-
-async function fetchOk(url) {
-  const r = await fetch(url, { cache: 'no-cache' });     // The browser's own copy is used when it is still current.
-  if (!r.ok) throw new Error(`${url} (${r.status})`);
-  return r;
 }
 
 /**
