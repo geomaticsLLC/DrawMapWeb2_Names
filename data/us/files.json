@@ -65,6 +65,11 @@
         "size":  27582416
     },
     {
+        "name":  "COMBINED-Sorted.txt.gz.namesz",
+        "kind":  "file",
+        "size":  9347767
+    },
+    {
         "name":  "DrawMap_Names2.txt",
         "kind":  "file",
         "size":  5153

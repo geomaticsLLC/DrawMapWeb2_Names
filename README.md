@@ -486,5 +486,6 @@ Bookmarks are kept between sessions:
 | `js/sources.js` | Folder access and remembering the folder between visits. |
 | `js/testhooks.js`, `tools/devserver.ps1` | Testing on this computer only (`?testdata`). |
 | `tools/make-packed.ps1` | Writes the compact `.shpz` copy of each Shape file in `data/`, which the page downloads instead (about a fifth of the size; points within 6 cm). Without it, or when it was made from another `.shp`, the page reads the `.shp`. |
+| `tools/make-names-packed.ps1` | Writes the compact `.namesz` copy of the names file in `data/`, which DrawMapPhone_Names2 reads instead of the names file (a third of the size, the same figures). Run it after replacing the names file, before `make-manifest.ps1` here and in DrawMapPhone_Names2. |
 | `tools/make-manifest.ps1` | Writes `files.json`, the list of the files in `data/`. |
 | `tools/set-version.ps1` | Raises the `?v=N` number and writes the date and hour of publishing, before each release. |
