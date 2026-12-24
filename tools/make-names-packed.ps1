@@ -1,6 +1,6 @@
 <#
   Writes the compact copy <names file>.namesz beside the names file (COMBINED-Sorted.txt.gz) in the folders under
-  data\, for this page and DrawMapPhone_Names2: a third of the download, and nothing to take apart line by line.  The page reads it
+  data\, for this page and DrawMapPhone2_Names: a third of the download, and nothing to take apart line by line.  The page reads it
   when it is there and was made from the names file beside it, else the names file itself, so that file stays.  Run
   it after replacing the names file, before make-manifest.ps1; a copy that is up to date is left alone (-Force makes it again).
 

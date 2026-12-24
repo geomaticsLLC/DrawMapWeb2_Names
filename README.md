@@ -28,8 +28,8 @@ that has them, as in [DrawMapWeb2](https://github.com/geomaticsLLC/DrawMapWeb2).
 It is published at **https://geomaticsllc.github.io/DrawMapWeb_Names2/**. The US data opens straight away with
 `https://geomaticsllc.github.io/DrawMapWeb_Names2/?data=us`.
 
-The version for phones and tablets is DrawMapPhone_Names2,
-https://geomaticsllc.github.io/DrawMapPhone_Names2/?data=us. It reads the data of this site, so after a change in
+The version for phones and tablets is DrawMapPhone2_Names,
+https://geomaticsllc.github.io/DrawMapPhone2_Names/?data=us. It reads the data of this site, so after a change in
 `data/us/` run its `tools/make-manifest.ps1` and publish it too.
 
 `data/us/` holds the same US data as DrawMapWeb_Names, with its own `DrawMap_Names2.txt`; open it with
@@ -47,7 +47,7 @@ turned off or drawn only when zoomed in (`LAYERn_MAX_SCALE`, here the small stre
 The files are kept in the browser (`js/keep.js`), so a later visit does not download them again. `data/us/files.json`,
 which is always asked for again, has a hash of each file; a file whose hash has changed is downloaded again. The browser may
 remove the kept files when room is short, and Safari removes them after about a week without a visit; they are then
-downloaded again. DrawMapPhone_Names2 shares the same copies in the same browser.
+downloaded again. DrawMapPhone2_Names shares the same copies in the same browser.
 
 ## First names (NAMES_FILE)
 
@@ -159,7 +159,7 @@ format gzip).
 
 `COMBINED-Sorted.txt.gz.namesz` (9.3 MB) is a compact copy of the same figures, and the page reads that instead: a third
 of the download, and read in about 0.1 s. After a new names file, run `tools/make-names-packed.ps1` to make it again, then
-`tools/make-manifest.ps1` here and in DrawMapPhone_Names2. If it is missing, or was made from another names file, the page
+`tools/make-manifest.ps1` here and in DrawMapPhone2_Names. If it is missing, or was made from another names file, the page
 reads the names file itself.
 
 The names come from the Social Security Administration: *Baby Names from Social Security Card
@@ -658,6 +658,6 @@ LAYER2_LOOKUP_SUFFIX=Suffix
 | `js/keep.js` | Keeps the published data files in the browser for the next visit. |
 | `js/testhooks.js`, `tools/devserver.ps1` | Testing on this computer only (`?testdata`). |
 | `tools/make-packed.ps1` | Writes the compact `.shpz` copy of each Shape file in `data/`, which the page downloads instead (about a fifth of the size; points within 6 cm). Without it, or when it was made from another `.shp`, the page reads the `.shp`. |
-| `tools/make-names-packed.ps1` | Writes the compact `.namesz` copy of the names file in `data/`, which the page and DrawMapPhone_Names2 read instead of the names file (a third of the size, the same figures). Run it after replacing the names file, before `make-manifest.ps1` here and in DrawMapPhone_Names2. |
+| `tools/make-names-packed.ps1` | Writes the compact `.namesz` copy of the names file in `data/`, which the page and DrawMapPhone2_Names read instead of the names file (a third of the size, the same figures). Run it after replacing the names file, before `make-manifest.ps1` here and in DrawMapPhone2_Names. |
 | `tools/make-manifest.ps1` | Writes `files.json`, the list of the files in `data/`. |
 | `tools/set-version.ps1` | Raises the `?v=N` number and writes the date and hour of publishing, before each release. |

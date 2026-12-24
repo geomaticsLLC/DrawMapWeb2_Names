@@ -6,7 +6,7 @@
 // so a changed file is downloaded again, and a half-published or broken one is used once but not kept.  Without a hash
 // (a folder of the user's own, the test server) or without room, files are read from the network as before.
 
-// DrawMapPhone_Names2 and DrawMapWeb_Names2 are on the same site and read the same files, so they share the copies: keep the name the same in both.
+// DrawMapPhone2_Names and DrawMapWeb_Names2 are on the same site and read the same files, so they share the copies: keep the name the same in both.
 const STORE = 'drawmap-phone-names2-data';
 
 /** The whole file as a Response: the copy kept here, or from the network (and then kept). */
