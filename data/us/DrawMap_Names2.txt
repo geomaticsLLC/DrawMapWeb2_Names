@@ -1,5 +1,5 @@
 'Settings for DrawMapWeb2_Names (the web copy of DrawMap_Names2.CFG; LAYER2 and LAYER5 are the roads and small streams simplified for the web, made with DrawMapPC_Names /simplify at 5 m and 20 m, and the names file is gzipped).
-'Settings for DrawMapPC_Names2: the US states, for the Name button, the major US roads, and rivers and lakes.
+'Settings for DrawMapPC2_Names: the US states, for the Name button, the major US roads, and rivers and lakes.
 'The program finds this file by itself, because it is in the program's own folder tree.
 'Alaska and Hawaii are outside this box: take the two corner lines out to map every state.
 NUM_LAYERS_TO_DISPLAY=7

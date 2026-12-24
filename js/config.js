@@ -1,4 +1,4 @@
-// config.js - reads DrawMap_Names2.cfg, with the same keys and rules as DrawMapPC_Names2, the Windows
+// config.js - reads DrawMap_Names2.cfg, with the same keys and rules as DrawMapPC2_Names, the Windows
 // DrawMap for first names (one KEY=value per line; a line starting with ;, # or ' is a comment).
 //
 //   NUM_LAYERS_TO_DISPLAY  Number of layers to draw (NUM_LAYERS is accepted too).
@@ -277,7 +277,7 @@ export function withCommas(v) {
 /**
  * MAPTIP_FORMAT text: each {FIELD} replaced by value(name) ({FIELD:COMMAS}: with commas between the
  * thousands), runs of spaces made one, trimmed; '' when every field is empty.  A part in [ ] is left
- * out when its fields are all empty (as DrawMapPC_Names2).
+ * out when its fields are all empty (as DrawMapPC2_Names).
  */
 export function applyFormat(format, value) {
   let any = false;
@@ -579,7 +579,7 @@ function readLayer(n, value, errors) {
     layer.colorByValue = true;
   }
   if (colorFields.length === 1) layer.colorField = colorFields[0];
-  // LAYERn_COLOR_SIZES_MM: line widths of the COLOR_VALUES (as DrawMapPC_Names2).
+  // LAYERn_COLOR_SIZES_MM: line widths of the COLOR_VALUES (as DrawMapPC2_Names).
   const sizeText = value(`${key}_COLOR_SIZES_MM`);
   if (sizeText.length > 0) {
     if (layer.colorByValue) readColorSizes(`${key}_COLOR_SIZES_MM`, sizeText, layer.colorRanges, errors);

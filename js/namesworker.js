@@ -1,5 +1,5 @@
 // namesworker.js - the first names of LAYERn_NAMES_FILE for the Name, Least popular and Most popular buttons (the same
-// rules as NameIndex.vb in DrawMapPC_Names2).
+// rules as NameIndex.vb in DrawMapPC2_Names).
 //
 //   The file is text (or that text packed with gzip, .gz) with one record per line:  STATE,SEX,YEAR,NAME,COUNT  (for example the Social
 //   Security "baby names by state" files put together): a 2-letter state, M or F, a 4-digit year,

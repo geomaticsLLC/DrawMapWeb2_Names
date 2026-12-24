@@ -1,6 +1,6 @@
 # DrawMapWeb2_Names
 
-DrawMap Names2 in a web browser: the browser copy of DrawMapPC_Names2, the simplified DrawMap for
+DrawMap Names2 in a web browser: the browser copy of DrawMapPC2_Names, the simplified DrawMap for
 first names, and the replacement for DrawMapWeb_Names. It reads `DrawMap_Names2.cfg` (or
 `DrawMap_Names2.txt`) and has the names tools of the Windows program and the whole Tools menu of DrawMapWeb2:
 
@@ -125,7 +125,7 @@ and slow to download. `US_Major_Roads_Web.shp` beside it is the same roads with 
 by the Douglas-Peucker algorithm at 5 meters, made with the Windows program's own command:
 
 ```
-DrawMapPC_Names2.exe /simplify US_Major_Roads.shp US_Major_Roads_Web.shp 5m
+DrawMapPC2_Names.exe /simplify US_Major_Roads.shp US_Major_Roads_Web.shp 5m
 ```
 
 Every point of the original line is within 5 m of the simplified one. Vertices that lines share
@@ -648,7 +648,7 @@ LAYER2_LOOKUP_SUFFIX=Suffix
 | `index.html`, `css/app.css` | The page. |
 | `js/app.js` | Toolbar, map view, mouse and keyboard, ID, legend, bookmarks, and the first names windows (at the end of the file). |
 | `js/worker.js` | Reads the Shape files, draws the map image, finds features for ID and MapTips, and reads DBF records. Runs in a Web Worker. |
-| `js/namesworker.js` | Reads the `NAMES_FILE` and works out the figures and the lists (the same rules as `NameIndex.vb` in DrawMapPC_Names2). Runs in its own Web Worker. |
+| `js/namesworker.js` | Reads the `NAMES_FILE` and works out the figures and the lists (the same rules as `NameIndex.vb` in DrawMapPC2_Names). Runs in its own Web Worker. |
 | `js/config.js` | Reads `DrawMap_Names2.cfg`, with the same keys and checks as the Windows program. |
 | `js/savemap.js` | Save or Print Map: the paper sizes and the PDF file. |
 | `js/areatools.js` | Area by polygon, and reading a latitude and longitude. |
