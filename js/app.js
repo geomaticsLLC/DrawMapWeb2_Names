@@ -9,9 +9,9 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=15';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=15';
-import { geodeticDistance } from './geo.js?v=15';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, inScaleRange } from './config.js?v=16';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=16';
+import { geodeticDistance } from './geo.js?v=16';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -31,7 +31,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261223:07';
+const PUBLISHED = '20261224:06';
 const canvas = $('map');
 const ctx = canvas.getContext('2d');
 const ui = {
@@ -49,7 +49,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=15', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=16', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -1827,7 +1827,8 @@ function drawCheckBox(x, y, size, checked) {
 // Each MAPTIP layer's MapTips are switched on or off with the speech bubble in its legend row or
 // with Tools > MapTips (one entry per layer, All On, All Off); the switches are kept in this
 // browser for each data folder, like the layers' own on/off.  Every MAPTIP layer starts on.
-const MAPTIP_FONT_SCALE = 0.72;   // The MapTip text is smaller than the rest, with little room above and below: a box about 2/3 as high (as in Windows).
+const MAPTIP_SIZE = 1.5;          // The box and its text are this many times as big as in Windows (as the parcels' box in DrawMapWeb2).
+const MAPTIP_FONT_SCALE = 0.72 * MAPTIP_SIZE;   // Windows: smaller text than the rest, with little room above and below.
 const MAPTIP_FEET = 10;
 const MAPTIP_MIN_PX = 4;          // A MapTip reaches at least this many pixels from a point or line.
 let mapTip = null;              // {text, x, y (screen, upright), back, lift, key}
@@ -1978,7 +1979,7 @@ function drawMapTip() {
   if (mapTip.key !== mapTipViewKey() || dragging || rotating) { mapTip = null; return; }
   ctx.font = uiFont(MAPTIP_FONT_SCALE);
   ctx.textBaseline = 'middle';
-  const pad = 4 * dpr, padY = 2 * dpr, textH = 15 * dpr * MAPTIP_FONT_SCALE;
+  const pad = 4 * dpr * MAPTIP_SIZE, padY = 2 * dpr * MAPTIP_SIZE, textH = 15 * dpr * MAPTIP_FONT_SCALE;
   const lines = mapTip.text.split('\n');             // First Name's box has three lines.
   const w = Math.ceil(Math.max(...lines.map((t) => ctx.measureText(t).width)) + 2 * pad), h = Math.ceil(textH * lines.length + 2 * padY);
   const lift = mapTip.lift + 4 * dpr;
@@ -2391,7 +2392,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=15');
+    const m = await import('./testhooks.js?v=16');
     m.install({ openFolder, request, namesRequest, getState, setView, invalidate });
     return;
   }
@@ -2488,7 +2489,7 @@ const namesPending = new Map();
 let namesNextId = 1;
 function namesRequest(type, payload) {
   if (!namesWorker) {
-    namesWorker = new Worker(new URL('./namesworker.js?v=15', import.meta.url), { type: 'module' });
+    namesWorker = new Worker(new URL('./namesworker.js?v=16', import.meta.url), { type: 'module' });
     namesWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'progress') { ui.progress.value = m.percent; return; }
