@@ -11,7 +11,7 @@
 param(
     [int]$Port = 8765,
     [string]$Data = '',
-    [string]$SampleData = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'DrawMapWeb2\data')
+    [string]$SampleData = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'PreviousVersions\DrawMapWeb2\data')
 )
 $ErrorActionPreference = 'Stop'
 $webRoot = Split-Path -Parent $PSScriptRoot

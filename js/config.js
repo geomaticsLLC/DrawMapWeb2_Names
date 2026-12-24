@@ -13,8 +13,8 @@
 //   LAYERn_COLOR_SIZES_MM  Line layers with COLOR_VALUES: the line width of some of the values in
 //                          millimeters, e.g. INTERSTATE:0.8, US:0.5.  The others are SYMBOL_SIZE_MM wide.
 //   LAYERn_NAMES_FILE      Polygon layer of states: a text file of first names, one record per line laid out
-//                          STATE,SEX,YEAR,NAME,COUNT (2-letter state, M or F).  Turns on the Name,
-//                          Least popular and Most popular buttons on the map; Name shades the states by a name's popularity.  Only the file
+//                          STATE,SEX,YEAR,NAME,COUNT (2-letter state, M or F).  Turns on the Names
+//                          list on the map; Name shades the states by a name's popularity.  Only the file
 //                          name counts: it is looked for in the opened folder and its subfolders.  One layer only.
 //   LAYERn_NAMES_FIELD     The DBF field with the 2-letter state that matches the names file (default STATE).
 //   LAYERn_COLOR_FIELD     Color the features by the value of this DBF field: points and lines are
@@ -41,6 +41,31 @@
 //   LAYERn_FILL_COLOR      Polygon layers: fill color, written the same way (default: no fill).
 //                          The outline is still drawn on top in SYMBOL_COLOR; holes stay empty.
 //   LAYERn_FILL_OPACITY    Opacity of the fill in percent, 0 to 100 (default 100 = solid).
+//   LAYERn_LOOKUP_FIELDS   DBF fields for a Find box on this layer, e.g. StreetName,LCity: they are
+//                          listed for each match (one row per different combination).  Each
+//                          layer that has it gets its own box.
+//   LAYERn_LOOKUP_SEARCH   The lookup fields searched, e.g. RD1,RD2 (default: the first one).
+//                          With two or more, "MAIN ST & ELM" finds one name in each field.
+//   LAYERn_LOOKUP_LABEL    The box's label (default: the first lookup field).
+//   LAYERn_LOOKUP_SORT     Lookup fields the match list is sorted by, e.g. TOWN (default: names
+//                          that start with the text first, then the others).
+//   LAYERn_LOOKUP_ORDER    Position of the box among the Find boxes, 1 = leftmost (default: the
+//                          layer number).
+//   LAYERn_LOOKUP_SUFFIX   A street suffix field (e.g. SUFFIX) searched together with the first
+//                          search field: "MAIN ST" finds StreetName MAIN with Suffix ST.  It must
+//                          also be in LOOKUP_FIELDS.  The box gets the List of Suffixes button.
+//   STREET_SUFFIX_FILE     A CSV file with columns SUFFIX and VALUE (e.g. ST,STREET).  Find Street
+//                          and Find Address get a List of Suffixes button that lists it and puts the
+//                          chosen suffix in the text; a FULL name typed (MAIN STREET) is searched
+//                          as its suffix (MAIN ST).  Only the file name counts (looked for like
+//                          the layers).
+//   LAYERn_ADDRESS_RANGES  Line layers: the four house-number fields, left from, left to, right
+//                          from, right to (e.g. L_ADD_FROM,L_ADD_TO,R_ADD_FROM,R_ADD_TO).  Adds a
+//                          Find Address item: "25 MAIN ST, AUGUSTA" puts a dot at number 25.
+//   LAYERn_ADDRESS_STREET  The street name fields, joined with spaces (e.g. STREETNAME,SUFFIX).
+//   LAYERn_ADDRESS_TOWN    The town field (e.g. LCITY); optional.
+//   LAYERn_ADDRESS_LABEL   The item's label (default: Address).
+//   LAYERn_ADDRESS_ORDER   Its position among the Find items (default: the layer number).
 //   LAYERn_LABEL_FIELDS    Line layers: label the lines with these DBF fields, joined with spaces
 //                          (e.g. StreetName,Suffix).  Labels follow the lines; overlapping labels
 //                          and repeats of a name close together are left out.
@@ -54,12 +79,17 @@
 //                          within 10 feet of it (not on a phone: it has no mouse).
 //   LAYERn_MAPTIP_COLOR    The box's background color (default WHITE, the LEGEND box's).
 //   LAYERn_MAPTIP_OPACITY  The box's opacity in percent, 0 to 100 (default 78, the LEGEND box's).
+//   LAYERn_MAPTIP_SIZE     The size of the box and its text in percent, 50 to 300 (default 100).  Web only.
 //   LAYERn_MAPTIP_FIELD_NAMES  T (the default): "RD1: MAIN ST"; F: the value only, "MAIN ST".
 //   LAYERn_MAPTIP_COMMA    The fields side by side on one line: T puts ", " between them, F (the
 //   LAYERn_MAPTIP_FORMAT   The MapTip's own wording: each {FIELD} (one of the MAPTIP fields) is
 //                          replaced by its value, e.g. {RD1} & {RD2} gives "MAIN ST & ELM ST"; it takes
 //                          the place of _FIELD_NAMES and _COMMA.  No MapTip if every field is empty.
 //                          default) a space.  The MAPTIP_ settings need LAYERn_MAPTIP.
+//   LAYERn_COUNT_GROUP     Tools > Show > Counts within a box lists the layer's features in the box by this
+//                          DBF field (one field, e.g. ZONE), with a count for each value.
+//   LAYERn_COUNT_SUM       Counts within a box totals these number fields (e.g. ACRES), for the layer and per
+//                          COUNT_GROUP value.  Without either, the layer gets a plain count.
 //   LAYERn_MIN_SCALE       The layer is drawn only at this many feet to the inch or more (zoomed out).
 //   LAYERn_MAX_SCALE       The layer is drawn only at this many feet to the inch or less (zoomed in),
 //                          e.g. 2000 for parcels.  Outside its scales a layer is not drawn, labelled,
@@ -76,9 +106,14 @@
 //                          are drawn.
 //   WORKING_FOLDER, LAYERn_CREATE_SIDX   Accepted but not used by the web app.
 //
-// The settings of tools this version does not have (LAYERn_LOOKUP_..., STREET_SUFFIX_FILE, LAYERn_ADDRESS_...,
-// LAYERn_COUNT_..., ROADS_SHAPEFILE and the other routing keys) are accepted and not used, so a
-// configuration file of the other DrawMaps works here too.
+// Route tool (fastest route between two clicked points):
+//   ROADS_SHAPEFILE        The roads Shape file (UTM).  The Route button appears when it is given.
+//   GRAPH_FILE             The road network file (.rgraph) built from it by the Windows DrawMap.
+//                          Only the file name counts; it is looked for in the opened folder and
+//                          its subfolders.  Default: the roads file's name with .rgraph.
+//   PENALTY_FACTOR         Travel time factor for PENALTY_CLASSES roads (default 3).
+//   The other routing keys (SPEED_FIELD, ONEWAY_FIELD, ... see the Windows DrawMap) are used
+//   when the network file is built, so they are accepted but not used here.
 
 export const CONFIG_FILE_NAME = 'DrawMap_Names2.cfg';
 const MAX_LAYERS = 50;
@@ -90,7 +125,7 @@ const ROUTING_KEYS = ['ROADS_SHAPEFILE', 'GRAPH_FILE', 'SPEED_FIELD', 'ONEWAY_FI
   'DEFAULT_SPEED_MPH', 'SNAP_TOLERANCE_M', 'TEST_ROUTES'];
 const FIXED_KEYS = ['NUM_LAYERS_TO_DISPLAY', 'NUM_LAYERS', 'LAYER_ORDER_BOTTOM_TO_TOP', 'WORKING_FOLDER', 'LOWER_LEFT_LAT_LON',
   'UPPER_RIGHT_LAT_LON', 'MAP_BACKGROUND_COLOR', 'STREET_SUFFIX_FILE', ...ROUTING_KEYS];
-const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_COLOR_SIZES_MM|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_HIGHLIGHT|_HIGHLIGHT_SIZE_MM|_HIGHLIGHT_OPACITY|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_LABEL_POSITION|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM|_NAMES_FILE|_NAMES_FIELD)?$/i;
+const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_COLOR_SIZES_MM|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_HIGHLIGHT|_HIGHLIGHT_SIZE_MM|_HIGHLIGHT_OPACITY|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_LABEL_POSITION|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_SIZE|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM|_NAMES_FILE|_NAMES_FIELD)?$/i;
 
 /**
  * Parse the configuration text.  Returns
@@ -430,6 +465,14 @@ function readLayer(n, value, errors) {
     const pct = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(to) ? parseFloat(to) : NaN;
     if (!(pct >= 0 && pct <= 100)) errors.push(`${key}_MAPTIP_OPACITY must be a percentage from 0 to 100 (found "${to}").`);
     else layer.mapTipAlpha = Math.round(pct * 2.55);
+  }
+  layer.mapTipSize = 1;                  // _MAPTIP_SIZE: the box and its text, 1 = 100 percent.
+  const ts = value(`${key}_MAPTIP_SIZE`);
+  if (ts) {
+    const pct = /^\d+(\.\d+)?$/.test(ts) ? parseFloat(ts) : NaN;
+    if (!value(`${key}_MAPTIP`)) errors.push(`${key}_MAPTIP_SIZE needs ${key}_MAPTIP.`);
+    else if (!(pct >= 50 && pct <= 300)) errors.push(`${key}_MAPTIP_SIZE must be a percentage from 50 to 300 (found "${ts}").`);
+    else layer.mapTipSize = pct / 100;
   }
   const trueFalse = (k, text, dflt) => {
     const u = text.toUpperCase();

@@ -5,12 +5,14 @@
 //   render   draw the map for a view into an image (LAYER1 on top)
 //   nearest  the feature drawn nearest a screen position (ID button)
 //   record   one DBF record (ID button)
+//   profile  where a drawn line crosses the contours (Distance, the Profile button)
+//   pointHeight  the height at a spot, from the contours around it (Show > Elevation)
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=16';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=16';
-import { keptFetch, headBytes } from './keep.js?v=16';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=17';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=17';
+import { keptFetch, headBytes } from './keep.js?v=17';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -30,6 +32,16 @@ self.onmessage = async (e) => {
     else if (m.type === 'nearest') nearest(m);
     else if (m.type === 'record') await record(m);
     else if (m.type === 'mapTip') await mapTip(m);
+    else if (m.type === 'countBox') await countBox(m);
+    else if (m.type === 'profile') profile(m);
+    else if (m.type === 'pointHeight') pointHeight(m);
+    else if (m.type === 'lookupBuild') await lookupBuild(m);
+    else if (m.type === 'lookupFind') lookupFind(m);
+    else if (m.type === 'lookupFeatures') lookupFeatures(m);
+    else if (m.type === 'addressBuild') await addressBuild(m);
+    else if (m.type === 'addressFind') addressFind(m);
+    else if (m.type === 'addressPoint') addressPoint(m);
+    else if (m.type === 'addressTest') addressTest(m);
     else if (m.type === 'labelBuild') await labelBuild(m);
     else if (m.type === 'labelTest') labelTest(m);
     else if (m.type === 'labelHash') labelHash(m);
@@ -132,6 +144,7 @@ const LINE_TYPES = [3, 13, 23, 5, 15, 25];
 // load
 async function load(m) {
   mapTipTexts.clear();                  // MapTip texts of the folder opened before.
+  countValueCache.clear();              // Counts within a box values of the folder opened before.
   const t0 = performance.now();
   const box = m.searchBox || WHOLE_WORLD;
   const whole = !m.searchBox;
@@ -1582,6 +1595,383 @@ async function readDbfHeader(src, cpgDesc) {
 }
 
 // ======================================================================================
+// Lookups (LAYERn_LOOKUP_FIELDS): an index of a layer's features by the values of its lookup
+// fields (for example StreetName and LCity, or RD1, RD2 and TOWN).  Each different combination
+// of values is one entry, with the features that have it.  The LOOKUP_SEARCH fields (a subset of
+// the lookup fields) are the ones searched.  Only loaded features (inside the search box) count.
+const lookups = new Map();  // layerIndex -> {fields: [names], entries: [{values, search: [upper], sortKey, feats}]}
+const LOOKUP_MAX_ROWS = 2500;
+
+async function lookupBuild(m) {
+  const t0 = performance.now();
+  lookups.delete(m.layerIndex);
+  const L = layers[m.layerIndex];
+  if (!L.dbf) throw new Error(`The .DBF file of ${L.displayName} was not found beside the Shape file.`);
+  const src = openSource(L.dbf);
+  if (!L.dbfHeader) L.dbfHeader = await readDbfHeader(src, L.cpg);
+  const hd = L.dbfHeader;
+  const fieldOf = (name, key) => {
+    const f = hd.fields.find((x) => x.name.toUpperCase() === name.toUpperCase());
+    if (!f) throw new Error(`${L.displayName}: the .DBF file has no field "${name}" (${L.name}_${key}).`);
+    return f;
+  };
+  const fs = m.fields.map((name) => fieldOf(name, 'LOOKUP_FIELDS'));
+  const searchAt = m.searchFields.map((name) => {
+    const i = fs.findIndex((f) => f.name.toUpperCase() === name.toUpperCase());
+    if (i < 0) throw new Error(`${L.name}_LOOKUP_SEARCH field "${name}" must also be in ${L.name}_LOOKUP_FIELDS.`);
+    return i;
+  });
+  const sortAt = (m.sortFields || []).map((name) => fs.findIndex((f) => f.name.toUpperCase() === name.toUpperCase())).filter((i) => i >= 0);
+  // LOOKUP_SUFFIX: searched together with the first search field ("MAIN" + "ST" = "MAIN ST").
+  const suffixAt = m.suffixField ? fs.findIndex((f) => f.name.toUpperCase() === m.suffixField.toUpperCase()) : -1;
+  const searchValue = (values, i, k) => (k === 0 && suffixAt >= 0 && values[suffixAt]
+    ? values[i] + ' ' + values[suffixAt] : values[i]).toUpperCase();
+
+  // DBF record number -> loaded feature (-1 if the feature was not loaded).
+  const recs = L.isLine ? L.featRec : L.rec;
+  const featOf = new Int32Array(hd.numRecords + 1).fill(-1);
+  for (let i = 0; i < recs.length; i++) if (recs[i] <= hd.numRecords) featOf[recs[i]] = i;
+
+  const byKey = new Map(), entries = [];
+  const reader = new SequentialReader(src, hd.headerLength);
+  let indexed = 0, nextReport = 0;
+  for (let r = 1; r <= hd.numRecords; r++) {
+    if (!(await reader.ensure(hd.recordLength))) break;
+    const buf = reader.buf, o = reader.off;
+    reader.off += hd.recordLength;
+    const p = Math.floor(100 * r / hd.numRecords);
+    if (p >= nextReport) { self.postMessage({ type: 'progress', percent: p }); nextReport = p + 2; }
+    const fi = featOf[r];
+    if (fi < 0 || buf[o] === 0x2a) continue;               // Not loaded, or marked deleted.
+    const values = fs.map((f) => hd.decoder.decode(buf.subarray(o + f.offset, o + f.offset + f.length)).replace(/\0/g, '').trim());
+    if (searchAt.every((i) => values[i].length === 0)) continue;
+    const key = values.join('\t').toUpperCase();
+    let e = byKey.get(key);
+    if (!e) {
+      // LOOKUP_SORT fields first (e.g. TOWN), then all the fields; \0 sorts before any letter.
+      const sortKey = sortAt.length > 0 ? sortAt.map((i) => values[i].toUpperCase()).join('\0') + '\0\0' + key : key;
+      e = { values, search: searchAt.map((i, k) => searchValue(values, i, k)), sortKey, feats: [] };
+      byKey.set(key, e);
+      entries.push(e);
+    }
+    e.feats.push(fi);
+    indexed++;
+  }
+  entries.sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
+  const searchNames = searchAt.map((i, k) => (k === 0 && suffixAt >= 0 ? `${fs[i].name} ${fs[suffixAt].name}` : fs[i].name));
+  lookups.set(m.layerIndex, { fields: fs.map((f) => f.name), searchFields: searchNames, sorted: sortAt.length > 0, entries });
+  self.postMessage({
+    type: 'lookupBuilt', id: m.id, fields: fs.map((f) => f.name), entries: entries.length, features: indexed,
+    ms: performance.now() - t0,
+  });
+}
+
+/**
+ * Entries whose search fields contain the text (case ignored); those where one starts with it
+ * first, unless LOOKUP_SORT is given (then all in that order, e.g. by town).  Text with "&" (two
+ * names, e.g. "MAIN ST & ELM") needs one name in one search field and the other in another, in
+ * either order.
+ */
+function lookupFind(m) {
+  const lk = lookups.get(m.layerIndex);
+  if (!lk) throw new Error('The lookup index is not built.');
+  const terms = m.text.split('&').map((s) => s.trim().toUpperCase()).filter((s) => s.length > 0);
+  const starts = [], contains = [];
+  lk.entries.forEach((e, i) => {
+    const rank = matchRank(e.search, terms);
+    if (rank === 0 && !lk.sorted) starts.push(i); else if (rank >= 0) contains.push(i);
+  });
+  const all = starts.concat(contains);
+  const rows = all.slice(0, LOOKUP_MAX_ROWS).map((i) => ({
+    index: i, values: lk.entries[i].values, count: lk.entries[i].feats.length,
+  }));
+  self.postMessage({ type: 'lookupFound', id: m.id, fields: lk.fields, searchFields: lk.searchFields, rows, total: all.length });
+}
+
+/** 0 = a search field starts with the (first) term, 1 = contained, -1 = no match. */
+function matchRank(search, terms) {
+  if (terms.length === 0) return -1;
+  if (terms.length === 1 || search.length < 2) {
+    // One name (with a single search field, "&" is taken as part of the name).
+    const q = terms.join(' & ');
+    let best = -1;
+    for (const s of search) {
+      const at = s.indexOf(q);
+      if (at === 0) return 0;
+      if (at > 0) best = 1;
+    }
+    return best;
+  }
+  // Two names: one in each of two different search fields.
+  let best = -1;
+  for (let i = 0; i < search.length; i++) {
+    const a = search[i].indexOf(terms[0]);
+    if (a < 0) continue;
+    for (let j = 0; j < search.length; j++) {
+      if (j === i || search[j].indexOf(terms[1]) < 0) continue;
+      const rank = a === 0 && search[j].indexOf(terms[1]) === 0 ? 0 : 1;
+      if (rank === 0) return 0;
+      best = 1;
+    }
+  }
+  return best;
+}
+
+/** The features of one entry, for the highlight, and their Lat/Lon bounds. */
+function lookupFeatures(m) {
+  const lk = lookups.get(m.layerIndex);
+  const e = lk.entries[m.index];
+  const L = layers[m.layerIndex];
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const features = [];
+  for (const f of e.feats) {
+    if (L.isLine) {
+      const b = 4 * f;
+      minX = Math.min(minX, L.featBox[b]); minY = Math.min(minY, L.featBox[b + 1]);
+      maxX = Math.max(maxX, L.featBox[b + 2]); maxY = Math.max(maxY, L.featBox[b + 3]);
+      const parts = [];
+      for (let p = L.featPart[f]; p < L.featPart[f + 1]; p++) parts.push(L.coords.slice(2 * L.partStart[p], 2 * L.partStart[p + 1]));
+      features.push({ parts });
+    } else {
+      const lon = L.xy[2 * f], lat = L.xy[2 * f + 1];
+      minX = Math.min(minX, lon); minY = Math.min(minY, lat); maxX = Math.max(maxX, lon); maxY = Math.max(maxY, lat);
+      features.push({ lon, lat });
+    }
+  }
+  self.postMessage({
+    type: 'lookupFeaturesResult', id: m.id, layerIndex: m.layerIndex, isLine: L.isLine, features,
+    bounds: { minX, minY, maxX, maxY }, values: e.values,
+  });
+}
+
+// ======================================================================================
+// Find Address (LAYERn_ADDRESS_RANGES): each loaded line has a street name, a town and a range
+// of house numbers on each side.  "25 MAIN ST, AUGUSTA" finds the segments of the streets whose
+// name matches with 25 in a range (odd and even numbers on their own side when the range ends
+// are both odd or both even), and the dot is put at 25's share of the way along the segment.
+const addresses = new Map();   // layerIndex -> {feats, street, town, nums, streets, towns}
+let addressHits = [];           // Matches of the last addressFind, for addressPoint.
+const ADDRESS_MAX_ROWS = 500;
+const ADDRESS_OFFSET_FT = 20;   // The dot is this far from the centerline, on the number's side.
+
+/** "25 Main St, Augusta" -> {number: 25, street: 'MAIN ST', town: 'AUGUSTA'}; "25A" and "25-1" keep 25. */
+function parseAddress(text) {
+  const m = /^\s*(\d{1,7})(?:[A-Za-z]|[-/]\d+)?\s+([^,]+?)\s*(?:,\s*(.*?)\s*)?$/.exec(text);
+  if (!m) return null;
+  const clean = (s) => (s || '').toUpperCase().replace(/\./g, '').replace(/\s+/g, ' ').trim();
+  const street = clean(m[2]);
+  return street ? { number: +m[1], street, town: clean(m[3]) } : null;
+}
+
+/** 0 = the street name is the text, 1 = starts with it, 2 = contains it, -1 = no match. */
+function streetRank(name, q) {
+  if (name === q) return 0;
+  const at = name.indexOf(q);
+  return at === 0 ? 1 : at > 0 ? 2 : -1;
+}
+
+async function addressBuild(m) {
+  const t0 = performance.now();
+  addresses.delete(m.layerIndex);
+  const L = layers[m.layerIndex];
+  if (!L.isLine) throw new Error(`${L.name}_ADDRESS_RANGES: ${L.displayName} is not a line layer.`);
+  if (!L.dbf) throw new Error(`The .DBF file of ${L.displayName} was not found beside the Shape file.`);
+  const src = openSource(L.dbf);
+  if (!L.dbfHeader) L.dbfHeader = await readDbfHeader(src, L.cpg);
+  const hd = L.dbfHeader;
+  const fieldOf = (name, key) => {
+    const f = hd.fields.find((x) => x.name.toUpperCase() === name.toUpperCase());
+    if (!f) throw new Error(`${L.displayName}: the .DBF file has no field "${name}" (${L.name}_${key}).`);
+    return f;
+  };
+  const rangeF = m.ranges.map((n) => fieldOf(n, 'ADDRESS_RANGES'));
+  const streetF = m.street.map((n) => fieldOf(n, 'ADDRESS_STREET'));
+  const townF = m.town ? fieldOf(m.town, 'ADDRESS_TOWN') : null;
+
+  const featOf = new Int32Array(hd.numRecords + 1).fill(-1);
+  for (let i = 0; i < L.featRec.length; i++) if (L.featRec[i] <= hd.numRecords) featOf[L.featRec[i]] = i;
+
+  const text = (buf, o, f) => hd.decoder.decode(buf.subarray(o + f.offset, o + f.offset + f.length)).replace(/\0/g, '').trim();
+  const streets = [], streetId = new Map(), towns = [], townId = new Map();
+  const intern = (s, list, ids) => { let i = ids.get(s); if (i === undefined) { i = list.length; list.push(s); ids.set(s, i); } return i; };
+  const feats = [], street = [], town = [], nums = [];
+  const reader = new SequentialReader(src, hd.headerLength);
+  let nextReport = 0;
+  for (let r = 1; r <= hd.numRecords; r++) {
+    if (!(await reader.ensure(hd.recordLength))) break;
+    const buf = reader.buf, o = reader.off;
+    reader.off += hd.recordLength;
+    const p = Math.floor(100 * r / hd.numRecords);
+    if (p >= nextReport) { self.postMessage({ type: 'progress', percent: p }); nextReport = p + 2; }
+    const fi = featOf[r];
+    if (fi < 0 || buf[o] === 0x2a) continue;               // Not loaded, or marked deleted.
+    const v = rangeF.map((f) => Math.round(parseFloat(text(buf, o, f))) || 0);
+    if (v.every((x) => x === 0)) continue;                 // No house numbers.
+    const name = streetF.map((f) => text(buf, o, f)).join(' ').toUpperCase().replace(/\./g, '').replace(/\s+/g, ' ').trim();
+    if (!name) continue;
+    feats.push(fi);
+    street.push(intern(name, streets, streetId));
+    town.push(townF ? intern(text(buf, o, townF).toUpperCase(), towns, townId) : intern('', towns, townId));
+    nums.push(...v);
+  }
+  addresses.set(m.layerIndex, {
+    feats: Int32Array.from(feats), street: Int32Array.from(street), town: Int32Array.from(town),
+    nums: Int32Array.from(nums), streets, towns, hasTown: !!townF,
+  });
+  self.postMessage({ type: 'addressBuilt', id: m.id, segments: feats.length, streets: streets.length, ms: performance.now() - t0 });
+}
+
+/** Is number n in the range a..b (either order)?  When a and b are both odd or both even, n must be too. */
+function inRange(n, a, b) {
+  if (a === 0 && b === 0) return false;
+  if (a === 0) a = b; else if (b === 0) b = a;
+  if (n < Math.min(a, b) || n > Math.max(a, b)) return false;
+  return (a - b) % 2 !== 0 || (n - a) % 2 === 0;
+}
+
+function addressFind(m) {
+  const ad = addresses.get(m.layerIndex);
+  if (!ad) throw new Error('The address index is not built.');
+  const r = addressSearch(ad, m.text);
+  addressHits = r.hits;
+  self.postMessage({ type: 'addressFound', id: m.id, ...r, hits: undefined });
+}
+
+/** {hits, error, rows, total, fields} for the typed text. */
+function addressSearch(ad, text) {
+  const q = parseAddress(text);
+  if (!q) return { hits: [], error: 'Type the house number, then the street, for example 25 MAIN ST (and , TOWN if you like).', rows: [], total: 0 };
+  const rankOf = ad.streets.map((s) => streetRank(s, q.street));
+  const townOk = ad.towns.map((t) => !q.town || t.startsWith(q.town));
+  // One hit per street and town: the first segment that holds the number.
+  const byKey = new Map();
+  let streetSeen = false, low = Infinity, high = -Infinity;
+  for (let i = 0; i < ad.feats.length; i++) {
+    const s = ad.street[i], t = ad.town[i];
+    if (rankOf[s] < 0 || !townOk[t]) continue;
+    streetSeen = true;
+    for (let side = 0; side < 2; side++) {
+      const a = ad.nums[4 * i + 2 * side], b = ad.nums[4 * i + 2 * side + 1];
+      for (const x of [a, b]) if (x > 0) { low = Math.min(low, x); high = Math.max(high, x); }
+      const key = s * 65536 + t;
+      if (!byKey.has(key) && inRange(q.number, a, b)) byKey.set(key, { i, side, from: a, to: b, rank: rankOf[s] });
+    }
+  }
+  const hits = [...byKey.values()].sort((x, y) => x.rank - y.rank ||
+    (ad.streets[ad.street[x.i]] < ad.streets[ad.street[y.i]] ? -1 : ad.streets[ad.street[x.i]] > ad.streets[ad.street[y.i]] ? 1 : 0) ||
+    (ad.towns[ad.town[x.i]] < ad.towns[ad.town[y.i]] ? -1 : ad.towns[ad.town[x.i]] > ad.towns[ad.town[y.i]] ? 1 : 0));
+  // An exact street name hides streets that only start with or contain the text.
+  const best = hits.length ? hits[0].rank : 0;
+  const kept = hits.filter((h) => h.rank === best || best > 0).map((h) => ({ ...h, number: q.number }));
+  let error = '';
+  if (kept.length === 0) {
+    const where = q.town ? ` in a town starting with ${q.town}` : '';
+    error = !streetSeen
+      ? `No street name contains "${q.street}"${where}.`
+      : `No segment of ${q.street}${where} has number ${q.number}.  Its numbers run from ${low} to ${high}.`;
+  }
+  const rows = kept.slice(0, ADDRESS_MAX_ROWS).map((h, index) => ({
+    index, count: 1,
+    values: [`${q.number} ${ad.streets[ad.street[h.i]]}`, ...(ad.hasTown ? [ad.towns[ad.town[h.i]]] : []),
+      `${Math.min(h.from || h.to, h.to || h.from)}-${Math.max(h.from, h.to)}`],
+  }));
+  return { hits: kept, error, rows, total: kept.length, fields: ['Address', ...(ad.hasTown ? ['Town'] : []), 'Segment numbers'] };
+}
+
+function addressPoint(m) {
+  const ad = addresses.get(m.layerIndex);
+  self.postMessage({ type: 'addressPointResult', id: m.id, layerIndex: m.layerIndex, ...addressPlace(ad, layers[m.layerIndex], addressHits[m.index]) });
+}
+
+/** The point of one match: the number's share of the way along the segment (by length). */
+function addressPlace(ad, L, h) {
+  const f = ad.feats[h.i];
+  const from = h.from || h.to, to = h.to || h.from;
+  const share = from === to ? 0.5 : (h.number - from) / (to - from);
+  const parts = [];
+  for (let p = L.featPart[f]; p < L.featPart[f + 1]; p++) parts.push(L.coords.slice(2 * L.partStart[p], 2 * L.partStart[p + 1]));
+  // The pieces of every part, in order (not the gap from one part to the next).
+  const cosLat = Math.cos((parts[0][1] * Math.PI) / 180);
+  const len = (c, k) => Math.hypot((c[k] - c[k - 2]) * cosLat, c[k + 1] - c[k - 1]);
+  let total = 0;
+  for (const c of parts) for (let k = 2; k < c.length; k += 2) total += len(c, k);
+  let want = share * total, lon = parts[0][0], lat = parts[0][1], ux = 0, uy = 0;
+  walk: for (const c of parts) {
+    for (let k = 2; k < c.length; k += 2) {
+      const d = len(c, k);
+      if (d > 0) { ux = (c[k] - c[k - 2]) * cosLat / d; uy = (c[k + 1] - c[k - 1]) / d; }   // Direction of the piece the point is on.
+      if (d >= want && d > 0) {
+        const t = want / d;
+        lon = c[k - 2] + t * (c[k] - c[k - 2]);
+        lat = c[k - 1] + t * (c[k + 1] - c[k - 1]);
+        break walk;
+      }
+      want -= d;
+      lon = c[k]; lat = c[k + 1];
+    }
+  }
+  // ADDRESS_OFFSET_FT to the side of the range (left or right looking from the line's first point
+  // to its last), at a right angle to the centerline.
+  const off = (ADDRESS_OFFSET_FT * 0.3048) / 111320, sign = h.side === 0 ? 1 : -1;
+  lon += (sign * -uy * off) / cosLat;
+  lat += sign * ux * off;
+  return {
+    lon, lat, features: [{ parts }],
+    text: `${h.number} ${ad.streets[ad.street[h.i]]}${ad.hasTown && ad.towns[ad.town[h.i]] ? ', ' + ad.towns[ad.town[h.i]] : ''}`,
+    from: Math.min(from, to), to: Math.max(from, to),
+  };
+}
+
+/**
+ * Test mode: n segments spread through the index.  For each, a number from one of its ranges
+ * with its street and town is searched as typed text; it passes when a match is on that street
+ * and town, holds the number, and its dot lies within that match's segment box.  Counts only.
+ */
+function addressTest(m) {
+  const ad = addresses.get(m.layerIndex), L = layers[m.layerIndex];
+  const out = { tried: 0, found: 0, sameStreetTown: 0, dot20ft: 0, dotCloser: 0, dotFarther: 0, rightSide: 0, wrongSide: 0, severalMatches: 0, notFound: 0, maxMs: 0 };
+  const step = Math.max(1, Math.floor(ad.feats.length / m.n));
+  for (let i = 0; i < ad.feats.length && out.tried < m.n; i += step) {
+    let a = ad.nums[4 * i], b = ad.nums[4 * i + 1];
+    if (a === 0 && b === 0) { a = ad.nums[4 * i + 2]; b = ad.nums[4 * i + 3]; }
+    const lo = Math.min(a || b, b || a), hi = Math.max(a, b);
+    const number = lo + 2 * Math.floor((hi - lo) / 4);                   // About the middle, same odd/even as lo.
+    const town = ad.towns[ad.town[i]];
+    const text = `${number} ${ad.streets[ad.street[i]]}${town ? ', ' + town : ''}`;
+    out.tried++;
+    const t0 = performance.now();
+    const r = addressSearch(ad, text);
+    out.maxMs = Math.max(out.maxMs, Math.round(performance.now() - t0));
+    if (r.hits.length === 0) { out.notFound++; continue; }
+    out.found++;
+    if (r.hits.length > 1) out.severalMatches++;
+    const h = r.hits.find((x) => ad.street[x.i] === ad.street[i] && ad.town[x.i] === ad.town[i]);
+    if (!h) continue;
+    out.sameStreetTown++;
+    // Distance from the dot to the nearest piece of the line, in feet, and the side it is on.
+    const p = addressPlace(ad, L, h), c = Math.cos((p.lat * Math.PI) / 180), m = 111320 / 0.3048;
+    let best = Infinity, cross = 0;
+    for (const part of p.features[0].parts) {
+      for (let k = 2; k < part.length; k += 2) {
+        const ax = part[k - 2] * c, ay = part[k - 1], bx = part[k] * c, by = part[k + 1], px = p.lon * c, py = p.lat;
+        const vx = bx - ax, vy = by - ay, len2 = vx * vx + vy * vy;
+        const t = len2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len2)) : 0;
+        const d = Math.hypot(px - ax - t * vx, py - ay - t * vy) * m;
+        if (d < best) { best = d; cross = vx * (py - ay) - vy * (px - ax); }
+      }
+    }
+    // The side is judged only where the nearest piece is the one the dot was set off (exactly 20 ft);
+    // inside a bend another piece can be nearer.
+    if (Math.abs(best - ADDRESS_OFFSET_FT) <= 0.1) {
+      out.dot20ft++;
+      if ((cross > 0) === (h.side === 0)) out.rightSide++; else out.wrongSide++;
+    } else if (best < ADDRESS_OFFSET_FT) out.dotCloser++; else out.dotFarther++;
+  }
+  out.pass = out.tried > 0 && out.sameStreetTown === out.tried && out.wrongSide === 0 && out.dotFarther === 0;
+  self.postMessage({ type: 'addressTestResult', id: m.id, result: out });
+}
+
+// ======================================================================================
 // renderTest (test mode): draw a width x height map at several zoom levels and report only
 // timings and the number of pixels that differ from the background.
 function renderTest(m) {
@@ -1657,4 +2047,245 @@ async function idTest(m) {
     });
   }
   self.postMessage({ type: 'idTestResult', id: m.id, results: out });
+}
+
+// ======================================================================================
+// profile (Distance, the Profile button; as DrawMapPC2's MainForm.Profile.vb ProfileCrossings):
+// where the drawn line m.path ([lon, lat, lon, lat, ...]) crosses the lines of layer m.k (a layer
+// with INDEX_FIELD, whose value is each line's elevation), in order along the line.  m.segFeet
+// holds each drawn segment's length in feet (geodetic, as the Distance window measures it).
+// Replies {points: [{dist, elev, lon, lat, isIndex}]}: dist in feet along the line.
+function profile(m) {
+  const L = layers[m.k], path = m.path, result = [];
+  if (!L || !L.featValue) throw new Error('The layer has no contour values.');
+  const nSeg = path.length / 2 - 1, nf = L.featRec.length, C = L.coords;
+  let start = 0;
+  for (let s = 0; s < nSeg; s++) {
+    const aX = path[2 * s], aY = path[2 * s + 1], bX = path[2 * s + 2], bY = path[2 * s + 3];
+    const segFeet = m.segFeet[s], lastSeg = s === nSeg - 1;
+    const kx = Math.cos((aY + bY) / 2 * Math.PI / 180);      // Lon degrees to the length of Lat degrees here.
+    const minX = Math.min(aX, bX), maxX = Math.max(aX, bX), minY = Math.min(aY, bY), maxY = Math.max(aY, bY);
+    const ax = aX * kx, ay = aY, dx = (bX - aX) * kx, dy = bY - aY;
+    for (let f = 0; f < nf; f++) {
+      const elev = L.featValue[f];
+      if (Number.isNaN(elev)) continue;
+      const b = 4 * f;
+      if (L.featBox[b + 2] < minX || L.featBox[b] > maxX || L.featBox[b + 3] < minY || L.featBox[b + 1] > maxY) continue;
+      const isIndex = L.cls[f] === 1;
+      for (let p = L.featPart[f]; p < L.featPart[f + 1]; p++) {
+        const p0 = L.partStart[p], p1 = L.partStart[p + 1], len = p1 - p0;
+        const closed = len > 2 && C[2 * p0] === C[2 * (p1 - 1)] && C[2 * p0 + 1] === C[2 * (p1 - 1) + 1];
+        for (let q = p0; q < p1 - 1; q++) {
+          const x0 = C[2 * q], y0 = C[2 * q + 1], x1 = C[2 * q + 2], y1 = C[2 * q + 3];
+          if (Math.max(x0, x1) < minX || Math.min(x0, x1) > maxX || Math.max(y0, y1) < minY || Math.min(y0, y1) > maxY) continue;
+          const ex = (x1 - x0) * kx, ey = y1 - y0;
+          const den = dx * ey - dy * ex;
+          if (den === 0) continue;                               // Parallel.
+          const wx = x0 * kx - ax, wy = y0 - ay;
+          const t = (wx * ey - wy * ex) / den;                   // Along the drawn segment.
+          const u = (wx * dy - wy * dx) / den;                   // Along the contour's segment.
+          if (t < 0 || t > 1 || (t === 1 && !lastSeg)) continue;                    // A joint of the drawn line counts once.
+          if (u < 0 || u > 1 || (u === 1 && (closed || q < p1 - 2))) continue;      // A contour vertex counts once.
+          result.push({ dist: start + t * segFeet, elev, isIndex, lon: aX + t * (bX - aX), lat: aY + t * (bY - aY) });
+        }
+      }
+    }
+    start += segFeet;
+  }
+  result.sort((p, q) => p.dist - q.dist);
+  // The same contour value at the same place twice (two contour pieces that meet there): once.
+  const kept = [];
+  for (const p of result) {
+    const last = kept[kept.length - 1];
+    if (last && Math.abs(last.dist - p.dist) < 0.01 && last.elev === p.elev) continue;
+    kept.push(p);
+  }
+  self.postMessage({ type: 'profileResult', id: m.id, points: kept });
+}
+
+// ======================================================================================
+// pointHeight (Tools > Show > Elevation; as DrawMapPC2's MainForm.Elevation.vb): the height at
+// (m.lat, m.lon), from the contours of layer m.k (a layer with INDEX_FIELD).  Looks from the point
+// in 72 directions, up to HEIGHT_REACH_FT, for the first contour each way: those are the contours
+// around the point.  The height is in proportion between the nearest one and the nearest one with
+// another value.  Replies {found, elev, lo, hi}, found:
+//   'on'       within a foot of a contour: its value
+//   'between'  between the contours lo and hi
+//   'one'      only one value all around (a hilltop, a hollow or level ground): near elev
+//   'none'     not known: the contours do not surround the point (outside the mapped area)
+const HEIGHT_REACH_FT = 3000;
+const HEIGHT_LINES = 36;                // Each gives two opposite directions.
+function pointHeight(m) {
+  const L = layers[m.k];
+  if (!L || !L.featValue) throw new Error('The layer has no contour values.');
+  const C = L.coords, nf = L.featRec.length, phi = m.lat * Math.PI / 180;
+  const ftY = (111132.954 - 559.822 * Math.cos(2 * phi) + 1.175 * Math.cos(4 * phi)) / 0.3048;              // Feet in a degree of Lat
+  const ftX = (111412.84 * Math.cos(phi) - 93.5 * Math.cos(3 * phi) + 0.118 * Math.cos(5 * phi)) / 0.3048;  // and of Lon here.
+  const rx = HEIGHT_REACH_FT / ftX, ry = HEIGHT_REACH_FT / ftY;
+  const minX = m.lon - rx, maxX = m.lon + rx, minY = m.lat - ry, maxY = m.lat + ry;
+  const seg = [], val = [];
+  for (let f = 0; f < nf; f++) {
+    const elev = L.featValue[f], b = 4 * f;
+    if (Number.isNaN(elev)) continue;
+    if (L.featBox[b + 2] < minX || L.featBox[b] > maxX || L.featBox[b + 3] < minY || L.featBox[b + 1] > maxY) continue;
+    for (let p = L.featPart[f]; p < L.featPart[f + 1]; p++) {
+      for (let q = L.partStart[p]; q < L.partStart[p + 1] - 1; q++) {
+        const x0 = C[2 * q], y0 = C[2 * q + 1], x1 = C[2 * q + 2], y1 = C[2 * q + 3];
+        if (Math.max(x0, x1) < minX || Math.min(x0, x1) > maxX || Math.max(y0, y1) < minY || Math.min(y0, y1) > maxY) continue;
+        seg.push((x0 - m.lon) * ftX, (y0 - m.lat) * ftY, (x1 - m.lon) * ftX, (y1 - m.lat) * ftY);
+        val.push(elev);
+      }
+    }
+  }
+  const n = 2 * HEIGHT_LINES, dist = new Float64Array(n).fill(Infinity), elevs = new Float64Array(n);
+  for (let d = 0; d < HEIGHT_LINES; d++) {
+    const a = (d + 0.5) * Math.PI / HEIGHT_LINES, c = Math.cos(a), s = Math.sin(a);
+    for (let i = 0; i < val.length; i++) {
+      const x0 = seg[4 * i], y0 = seg[4 * i + 1], x1 = seg[4 * i + 2], y1 = seg[4 * i + 3];
+      const c0 = c * y0 - s * x0, c1 = c * y1 - s * x1;      // Which side of the line each end is on.
+      if ((c0 >= 0) === (c1 >= 0)) continue;
+      const u = c0 / (c0 - c1), t = c * (x0 + u * (x1 - x0)) + s * (y0 + u * (y1 - y0));
+      const k = t >= 0 ? d : d + HEIGHT_LINES, r = Math.abs(t);
+      if (r < dist[k]) { dist[k] = r; elevs[k] = val[i]; }
+    }
+  }
+  const reply = (found, elev, lo, hi) => self.postMessage({ type: 'pointHeightResult', id: m.id, found, elev, lo, hi });
+  let near = -1, seen = 0, gap = 0, run = 0;
+  for (let k = 0; k < n; k++) if (dist[k] <= HEIGHT_REACH_FT) { seen++; if (near < 0 || dist[k] < dist[near]) near = k; }
+  if (near < 0) { reply('none'); return; }
+  if (dist[near] <= 1) { reply('on', elevs[near]); return; }
+  for (let k = 0; k < 2 * n; k++) { run = dist[k % n] <= HEIGHT_REACH_FT ? 0 : run + 1; gap = Math.max(gap, run); }
+  if (seen < n / 2 || gap >= n / 3) { reply('none'); return; }          // Open on one side: do not guess.
+  let other = -1;
+  for (let k = 0; k < n; k++) if (dist[k] <= HEIGHT_REACH_FT && elevs[k] !== elevs[near] && (other < 0 || dist[k] < dist[other])) other = k;
+  if (other < 0) { reply('one', elevs[near]); return; }
+  const e1 = elevs[near], e2 = elevs[other];
+  reply('between', e1 + (e2 - e1) * dist[near] / (dist[near] + dist[other]), Math.min(e1, e2), Math.max(e1, e2));
+}
+
+// ======================================================================================
+// countBox (Tools > Show > Counts within a box, as DrawMapPC2's MainForm.Count.vb): the features of
+// each layer in m.layers that have any part inside m.box (lon/lat), with the totals of the
+// layer's COUNT_SUM fields, for the layer and for each value of its COUNT_GROUP field.  The
+// field values are read from the .DBF file once (all records, in large pieces) and kept.
+const countValueCache = new Map();          // `${k}|group|sums` -> {group: string[]|null, sums: Float64Array[]}
+
+async function countBox(m) {
+  const bx = m.box, result = [];
+  for (const q of m.layers) {
+    const L = layers[q.k], recs = [];
+    if (L.isLine) {
+      for (let f = 0; f < L.featRec.length; f++) if (featureInBox(L, f, bx)) recs.push(L.featRec[f]);
+    } else {
+      const xy = L.xy;
+      for (let i = 0; i < L.rec.length; i++) {
+        const x = xy[2 * i], y = xy[2 * i + 1];
+        if (x >= bx.minLon && x <= bx.maxLon && y >= bx.minLat && y <= bx.maxLat) recs.push(L.rec[i]);
+      }
+    }
+    const r = { k: q.k, count: recs.length, totals: null, groups: null };
+    if (recs.length && (q.group || q.sums.length)) {
+      const cv = await countValues(q.k, q.group, q.sums);
+      r.totals = q.sums.map(() => 0);
+      const groups = cv.group ? new Map() : null;
+      for (const rec of recs) {
+        let g = null;
+        if (groups) {
+          const key = cv.group[rec] || '(blank)';
+          g = groups.get(key);
+          if (!g) groups.set(key, (g = { key, count: 0, sums: q.sums.map(() => 0) }));
+          g.count++;
+        }
+        for (let j = 0; j < q.sums.length; j++) {
+          const v = cv.sums[j][rec];
+          if (!Number.isNaN(v)) { r.totals[j] += v; if (g) g.sums[j] += v; }
+        }
+      }
+      if (groups) r.groups = [...groups.values()];
+    }
+    result.push(r);
+  }
+  self.postMessage({ type: 'countBoxResult', id: m.id, result });
+}
+
+async function countValues(k, group, sums) {
+  const key = `${k}|${group}|${sums.join(',')}`;
+  let cv = countValueCache.get(key);
+  if (cv) return cv;
+  const L = layers[k];
+  if (!L.dbf) throw new Error(`The .DBF file of ${L.displayName} was not found beside the Shape file.`);
+  const src = openSource(L.dbf);
+  if (!L.dbfHeader) L.dbfHeader = await readDbfHeader(src, L.cpg);
+  const hd = L.dbfHeader;
+  const field = (name, setting) => {
+    const f = hd.fields.find((x) => x.name.toUpperCase() === name.toUpperCase());
+    if (!f) throw new Error(`${L.displayName}: the .DBF file has no field "${name}" (${L.name}_${setting}).`);
+    return f;
+  };
+  const gf = group ? field(group, 'COUNT_GROUP') : null;
+  const sf = sums.map((s) => field(s, 'COUNT_SUM'));
+  const n = hd.numRecords;
+  cv = { group: gf ? new Array(n + 1) : null, sums: sf.map(() => new Float64Array(n + 1).fill(NaN)) };
+  const perPiece = Math.max(1, Math.floor((4 << 20) / hd.recordLength));       // About 4 MB at a time.
+  for (let first = 1; first <= n; first += perPiece) {
+    const last = Math.min(n, first + perPiece - 1);
+    const start = hd.headerLength + (first - 1) * hd.recordLength;
+    const bytes = new Uint8Array(await src.read(start, start + (last - first + 1) * hd.recordLength));
+    for (let rec = first; rec <= last; rec++) {
+      const o = (rec - first) * hd.recordLength;
+      if (o + hd.recordLength > bytes.length) break;
+      if (bytes[o] === 0x2a) continue;                                         // Marked deleted.
+      const text = (f) => hd.decoder.decode(bytes.subarray(o + f.offset, o + f.offset + f.length)).replace(/\0/g, '').trim();
+      if (gf) cv.group[rec] = text(gf);
+      for (let j = 0; j < sf.length; j++) {
+        const t = text(sf[j]), v = t === '' ? NaN : Number(t);
+        if (Number.isFinite(v)) cv.sums[j][rec] = v;
+      }
+    }
+  }
+  countValueCache.set(key, cv);
+  return cv;
+}
+
+/** Whether any part of line or polygon feature f is inside the box (or, for a polygon, the box is inside it). */
+function featureInBox(L, f, bx) {
+  const fb = L.featBox, b = 4 * f;
+  if (fb[b + 2] < bx.minLon || fb[b] > bx.maxLon || fb[b + 3] < bx.minLat || fb[b + 1] > bx.maxLat) return false;
+  const c = L.coords, ps = L.partStart, fp = L.featPart;
+  const inBox = (x, y) => x >= bx.minLon && x <= bx.maxLon && y >= bx.minLat && y <= bx.maxLat;
+  for (let p = fp[f]; p < fp[f + 1]; p++) {
+    for (let i = ps[p]; i < ps[p + 1]; i++) {
+      const x = c[2 * i], y = c[2 * i + 1];
+      if (inBox(x, y)) return true;
+      if (i > ps[p] && segmentCrossesBox(c[2 * i - 2], c[2 * i - 1], x, y, bx)) return true;
+    }
+  }
+  if (!L.isPolygon) return false;
+  // No edge in the box: it is either outside the polygon or wholly inside it (its center tells).
+  const cx = (bx.minLon + bx.maxLon) / 2, cy = (bx.minLat + bx.maxLat) / 2;
+  let inside = false;
+  for (let p = fp[f]; p < fp[f + 1]; p++) {
+    for (let i = ps[p], j = ps[p + 1] - 1; i < ps[p + 1]; j = i++) {
+      const xi = c[2 * i], yi = c[2 * i + 1], xj = c[2 * j], yj = c[2 * j + 1];
+      if ((yi > cy) !== (yj > cy) && cx < (xj - xi) * (cy - yi) / (yj - yi) + xi) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function segmentCrossesBox(ax, ay, bx2, by2, bx) {
+  if (Math.max(ax, bx2) < bx.minLon || Math.min(ax, bx2) > bx.maxLon || Math.max(ay, by2) < bx.minLat || Math.min(ay, by2) > bx.maxLat) return false;
+  const corners = [[bx.minLon, bx.minLat], [bx.maxLon, bx.minLat], [bx.maxLon, bx.maxLat], [bx.minLon, bx.maxLat]];
+  for (let s = 0; s < 4; s++) {
+    const [qx1, qy1] = corners[s], [qx2, qy2] = corners[(s + 1) % 4];
+    if (segmentsCross(ax, ay, bx2, by2, qx1, qy1, qx2, qy2)) return true;
+  }
+  return false;
+}
+
+function segmentsCross(p1x, p1y, p2x, p2y, q1x, q1y, q2x, q2y) {
+  const cr = (ax, ay, bx2, by2, cx, cy) => (bx2 - ax) * (cy - ay) - (by2 - ay) * (cx - ax);
+  const d1 = cr(q1x, q1y, q2x, q2y, p1x, p1y), d2 = cr(q1x, q1y, q2x, q2y, p2x, p2y);
+  const d3 = cr(p1x, p1y, p2x, p2y, q1x, q1y), d4 = cr(p1x, p1y, p2x, p2y, q2x, q2y);
+  return ((d1 > 0) !== (d2 > 0) || d1 === 0 || d2 === 0) && ((d3 > 0) !== (d4 > 0) || d3 === 0 || d4 === 0);
 }

@@ -3,13 +3,22 @@
 // data folder and offers window.drawmapTest for automated checks; every check reports counts
 // and timings only, never the contents of the files.
 
-import { HttpFolder, folderFromFileList } from './sources.js?v=16';
-import { utmToLatLon, latLonToUtm, geodeticDistance } from './geo.js?v=16';
+import { HttpFolder, folderFromFileList } from './sources.js?v=17';
+import { pageInches, pageMapArea, pagePdf } from './savemap.js?v=17';
+import { utmToLatLon, latLonToUtm, geodeticDistance } from './geo.js?v=17';
 
 export function install(app) {
   const t = {
     status: 'opening',
     error: '',
+    /** Google Map: the zoom in the link, and the zoom worked out independently from the map transform. */
+    googleCheck() {
+      const s = app.getState();
+      const d = 0.005, a = s.toScreen(s.centerLon - d, s.centerLat), b = s.toScreen(s.centerLon + d, s.centerLat);
+      const mpp = geodeticDistance(s.centerLat, s.centerLon - d, s.centerLat, s.centerLon + d) / ((b.x - a.x) / s.dpr);
+      const expected = Math.log2(156543.03392 * Math.cos(s.centerLat * Math.PI / 180) / mpp);
+      return { linkZoom: Number(s.googleUrl.replace(/.*,([\d.]+)z$/, '$1')), exactZoom: Math.round(expected * 100) / 100, metersPerCssPixel: Math.round(mpp * 100) / 100 };
+    },
     /** Load summary: per-layer counts and the extent (numbers only). */
     summary() {
       const s = app.getState();
@@ -24,6 +33,32 @@ export function install(app) {
         })),
         canvas: [s.W, s.H, s.dpr], zoom: s.zoomFactor, imageReady: !!s.mapImageView, renderBusy: s.renderBusy,
       };
+    },
+    /**
+     * Save or Print Map: a page on each paper, both ways round, with and without a title.  For each: its size, the
+     * frame's four corners, the picture inside the PDF file, unpacked and compared with the page, and the file's
+     * table of object places.  Then: is everything the screen is drawn with as it was?
+     */
+    async pageTest(dpi = 100) {
+      const state = () => { const s = app.getState(); return JSON.stringify([s.W, s.H, s.dpr, s.centerLon, s.centerLat, s.toScreen(s.centerLon, s.centerLat)]); };
+      const before = state(), out = [];
+      for (const paper of [0, 1, 2]) for (const landscape of [true, false]) for (const title of ['', 'A long title '.repeat(9)]) {
+        const o = { title, paper, landscape, legend: true, scale: true, date: true }, size = pageInches(o), a = pageMapArea(o), t0 = performance.now();
+        const page = await app.makePage(o, dpi), g = page.getContext('2d'), rgba = g.getImageData(0, 0, page.width, page.height).data;
+        const dark = (x, y) => { const p = (Math.round(y * dpi) * page.width + Math.round(x * dpi)) * 4; return rgba[p] + rgba[p + 1] + rgba[p + 2] < 380; };
+        const frame = dark(a.x + a.w * 0.9, a.y) && dark(a.x, a.y + a.h / 3) && dark(a.x + a.w, a.y + a.h / 3) && dark(a.x + a.w * 0.9, a.y + a.h);
+        const bytes = new Uint8Array(await (await pagePdf(page, size)).arrayBuffer()), text = new TextDecoder('latin1').decode(bytes);
+        const table = Number(/startxref\n(\d+)/.exec(text)[1]);
+        const places = text.slice(table).match(/\d{10} 00000 n/g).map((x) => parseInt(x, 10));
+        const placesOk = text.startsWith('xref', table) && places.length === 5 && places.every((p, i) => text.startsWith(`${i + 1} 0 obj`, p));
+        const from = text.indexOf('stream\n', places[4]) + 7, length = Number(/\/Length (\d+)/.exec(text.slice(places[4]))[1]);
+        const rgb = new Uint8Array(await new Response(new Blob([bytes.subarray(from, from + length)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+        let differ = rgb.length === page.width * page.height * 3 ? 0 : -1;
+        for (let i = 0, j = 0; differ >= 0 && i < rgba.length; i += 4, j += 3) if (rgba[i] !== rgb[j] || rgba[i + 1] !== rgb[j + 1] || rgba[i + 2] !== rgb[j + 2]) differ++;
+        out.push({ page: `${page.width}x${page.height}`, sizeOk: page.width === Math.round(size.w * dpi) && page.height === Math.round(size.h * dpi), frame, placesOk, differ, ms: Math.round(performance.now() - t0), kb: Math.round(bytes.length / 1024) });
+      }
+      const same = before === state();
+      return { pass: same && out.every((r) => r.sizeOk && r.frame && r.placesOk && r.differ === 0), screenAsBefore: same, pages: out };
     },
     /** The desktop /rendertest: a 1600 x 1000 map at zoom 1, 4, 16 and 64 (best of 3). */
     async renderTest() {
@@ -120,6 +155,16 @@ export function install(app) {
       return { utmPoints: n, maxLatLonDiffDeg: maxLatLonDiff, maxLatLonDiffMeters: maxLatLonDiff * 111320,
         maxRoundTripMeters: maxRoundTripM, distances: d, maxDistDiffMeters: maxDistDiffM };
     },
+    /** Find Address: n addresses made from the index, searched as typed text (counts only; see addressTest in worker.js). */
+    async addressTest(n = 500) {
+      const s = app.getState();
+      const layerIndex = s.cfg.layers.findIndex((lc) => lc.address);
+      if (layerIndex < 0) return { error: 'No layer has ADDRESS_RANGES.' };
+      const a = s.cfg.layers[layerIndex].address;
+      const built = await app.request('addressBuild', { layerIndex, ranges: a.ranges, street: a.street, town: a.town });
+      const r = (await app.request('addressTest', { layerIndex, n })).result;
+      return { segments: built.segments, streets: built.streets, buildMs: Math.round(built.ms), ...r };
+    },
     /** Labels: placed in n views at the layer's LABEL_SCALE (counts only; see labelTest in worker.js). */
     async labelTest(n = 300) {
       const s = app.getState();
@@ -162,6 +207,25 @@ export function install(app) {
         if (r > b + 80 && g > b + 20 && r - g < 90) orange++;
       }
       return { black, blue, orange };
+    },    /** Drive-Time Area: areas from random points, checked against Find Route (counts only). */
+    async driveTimeTest(n = 40) {
+      return (await app.routeRequest('driveTimeTest', { n })).lines;
+    },
+    /** Route tool: random routes through the same code the Route tool uses (counts only). */
+    async routeTest(n = 200) {
+      return (await app.routeRequest('routeTest', { n })).lines;
+    },
+    /** One route between two {lat, lon} points: numbers only (no street names). */
+    async routeOne(from, to) {
+      const info = (await app.routeRequest('route', { from, to })).info;
+      return { found: info.found, snapFailed: info.snapFailed, meters: +info.meters.toFixed(1), seconds: +info.seconds.toFixed(1),
+        edges: info.edges, steps: info.steps.length, pathPoints: info.path.length };
+    },
+    /** Route state: whether the network is ready, and the route shown (numbers only). */
+    routeState() {
+      const s = app.getState();
+      const legs = s.routeLegs.map((i) => ({ found: i.found, meters: +i.meters.toFixed(1), seconds: +i.seconds.toFixed(1), steps: i.steps.length }));
+      return { ready: s.routeReady, mode: s.routeMode, startSet: !!s.routeStart, legs, route: legs[0] || null };
     },
     /** Screen position (CSS pixels on the canvas) of a {lat, lon} point, for test clicks. */
     screenPoint(p) {

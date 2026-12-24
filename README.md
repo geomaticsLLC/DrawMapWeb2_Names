@@ -2,20 +2,28 @@
 
 DrawMap Names2 in a web browser: the browser copy of DrawMapPC_Names2, the simplified DrawMap for
 first names, and the replacement for DrawMapWeb_Names. It reads `DrawMap_Names2.cfg` (or
-`DrawMap_Names2.txt`) and has the same tools as the Windows program:
+`DrawMap_Names2.txt`) and has the names tools of the Windows program and the whole Tools menu of DrawMapWeb2:
 
 - **Name**, **Least popular**, **Most popular**, **Compare names**, **Birth year**, **Starts / Ends with**,
-  **Rising / Falling**, **New / Vanished** and **Top name by state**, nine buttons on the map at its upper left corner (see [First names](#first-names-names_file) below)
+  **Rising / Falling**, **New / Vanished** and **Top name by state**, in the drop-down list **Names ▾** on the map at its
+  upper left corner (see [First names](#first-names-names_file) below)
 - Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev and Next&gt;, Window (zoom to a window)
   and Drag; the mouse wheel zooms and dragging moves the map
-- **Tools ▾**: Shortcuts…, ID, MapTips ▸ (when a layer has `LAYERn_MAPTIP`) and Bookmarks…
+- **Tools ▾**:
+  1. Shortcuts…
+  2. ID; Measure ▸ (Distance, Area by polygon)
+  3. Find ▸ (Address…, Street…, Intersection…, Lat-Lon…); Show ▸ (Lat-Lon, Elevation, Google ▸ Map and Street View,
+     Area within time limit, Area by time rings, Counts within a box); Route ▸ (Start-Stop, Multi-Stop)
+  4. MapTips ▸ (when a layer has `LAYERn_MAPTIP`), Bookmarks…, Markups… and Save or Print Map…
 - the legend, with a check box, a MapTip button and a fold arrow for each layer (drag a row to
   change the drawing order), the scale bar, the scale box (`1" = 4,990 ft`, or `1" = 2.5 mi`
   above 5,280 ft; the scale settings are always in feet), the north arrow and Rotate
 - the map view, bookmarks and layer choices are remembered in this browser
 
-Measure, Show (Google, Lat-Lon, Elevation, Counts, the time areas), Markups, Find and Route of the other DrawMaps are not
-in it. Their settings in a configuration file are accepted and not used.
+An entry is gray when the map has nothing for it. With the US data these are Address, Street and Intersection (no layer has
+their settings), Elevation (no contour layer), and Route and the two time areas (no road network). They work with your own data
+that has them, as in [DrawMapWeb2](https://github.com/geomaticsLLC/DrawMapWeb2). Find ▸ Lat-Lon takes any latitude up to
+90 and any west longitude.
 
 It is published at **https://geomaticsllc.github.io/DrawMapWeb_Names2/**. The US data opens straight away with
 `https://geomaticsllc.github.io/DrawMapWeb_Names2/?data=us`.
@@ -54,7 +62,10 @@ LAYER1_NAMES_FIELD=STATE
 | `LAYERn_NAMES_FILE` | A text file, or the same file packed with gzip (`.gz`), with one record per line, `STATE,SEX,YEAR,NAME,COUNT`: a 2-letter state, `M` or `F`, the year, the name and the number of babies. Only the file name counts: it is looked for in the opened folder and its subfolders. One layer only, a polygon layer. |
 | `LAYERn_NAMES_FIELD` | The layer's field with the 2-letter state (default `STATE`). |
 
-The file is read once a visit, the first time one of the buttons is used.
+The file is read once a visit, the first time an entry of the **Names ▾** list is chosen.
+
+A check mark in the list shows which windows are open; choosing that entry again closes its window. Esc, or a click beside
+the list, closes the list. It is gray when no layer has a `NAMES_FILE`.
 
 **Name** opens the First Name window: a name (spellings joined with `+` are added together), Girls or
 Boys, the years (2000 to 2025 at first) and what to shade by: Number of babies (at first), Babies per 10,000 or
@@ -71,7 +82,7 @@ map (All, the states added together, where there is none). A click on a name, or
 which then has the list's state, or one line for all the states added together (All). **Show** in the First Name window
 goes back to the state at the center of the map.
 **Name** above the list sorts it by name, A to Z, and a second click Z to A; **Count** sorts it by the counts, and a second click reverses that.
-Typing letters goes to the next name that starts with them. The same button again, Cancel or Esc closes the list.
+Typing letters goes to the next name that starts with them. The same entry again, Cancel or Esc closes the window.
 
 **Compare names** puts two girls' or two boys' names in one chart, a line for each, for a state or for all the states
 added together (All). It starts with the state at the center of the map. The key gives each name's babies in the
@@ -114,7 +125,7 @@ and slow to download. `US_Major_Roads_Web.shp` beside it is the same roads with 
 by the Douglas-Peucker algorithm at 5 meters, made with the Windows program's own command:
 
 ```
-DrawMapPC_Names.exe /simplify US_Major_Roads.shp US_Major_Roads_Web.shp 5m
+DrawMapPC_Names2.exe /simplify US_Major_Roads.shp US_Major_Roads_Web.shp 5m
 ```
 
 Every point of the original line is within 5 m of the simplified one. Vertices that lines share
@@ -183,6 +194,8 @@ web: this browser). **Cancel**, choosing Shortcuts… again, or `?` closes it.
 | `L` | Hide or show the legend |
 | `O` | Layers back in the CFG's order (after dragging them in the legend) |
 | `B` | Bookmarks… |
+| `M` | Markups… |
+| `Backspace` | Distance and Area by polygon: take back the last point |
 | `Esc` | End the tool in use |
 | `V` | Show the version in the status bar |
 | `?` | Open or close the Shortcuts list |
@@ -486,6 +499,148 @@ Bookmarks are kept between sessions:
 | Windows | `DrawMap_Bookmarks.txt` in `WORKING_FOLDER`, or in the program's folder if `WORKING_FOLDER` is not set. It is a plain text file with one bookmark per line: the name, then the lower-left and upper-right corners in longitude and latitude, separated by tabs. |
 | Web | This browser's local storage. Each data folder has its own list. Another browser or computer has its own bookmarks. Clearing the browser's site data deletes them. |
 
+### Counts within a box (COUNT_GROUP, COUNT_SUM)
+
+**Tools ▾ → Show ▸ → Counts within a box** (Windows and web; not the phone version) counts the features
+in a box you drag on the map, for each layer drawn there, and can total a number field, for
+example parcels by zone with their total acres:
+
+```
+LAYER4_COUNT_GROUP=ZONE
+LAYER4_COUNT_SUM=ACRES
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_COUNT_GROUP` | One DBF field: the features in the box are also counted for each value of this field (a blank value is listed as `(blank)`). |
+| `LAYERn_COUNT_SUM` | One or more number fields, separated by commas: their totals for the layer and, with `COUNT_GROUP`, for each value. A value that is not a number is left out of the totals. |
+
+- Hold the left button down and drag the box; the list appears in the **Counts within a box** window,
+  starting with the box's area. **Copy** puts the list on the clipboard.
+- A feature counts when any part of it is inside the box: a point inside it, a line that enters
+  it, or a polygon that overlaps it (also a box drawn wholly inside a parcel).
+- Only the layers drawn on the map are counted: a layer turned off in the legend, or outside its
+  zoom limits, is skipped. A layer without these settings gets a plain count.
+- Each new box replaces the last one. Esc, Cancel or another tool ends Counts within a box.
+- The field values are read from the .DBF file once, the first time a layer is counted.
+
+### Drive-Time Area
+
+**Tools ▾ → Show ▸ → Area within time limit** and **Area by time rings** (Windows, web and the phone version; on the phone a tap takes the place of the left-click) show the roads you can drive to from a point in a given time.
+
+- Left-click the starting point, then type one or more numbers of minutes, for example `5, 10, 15` (up to 5 numbers, 120 at most). The point is moved to the nearest drivable road.
+- The roads you can reach are shaded: the shortest time in green, then orange, red, purple and blue. A box lists the miles of road reached in each time.
+- It uses the same road network, speeds, one-way rules and penalties as **Find Route**, so it is there only when Find Route is.
+- Another left-click makes a new area. A right-click ends the tool (the area stays on the map); Esc removes the area.
+
+### Save or Print Map
+
+**Tools ▾ → Save or Print Map…** puts the map on a page of Letter, Legal or Tabloid paper, wide or tall. The title, the
+legend, the scale with the north arrow, and the date can each be left off, and a preview shows the page.
+
+- The page shows everything in the map window, with routes, measurements and markups. It is drawn again at 300 dots
+  per inch, not copied from the screen. Paper has another shape than the window, so a little more map may show at two sides.
+- The legend lists only the layers that are drawn. The scale (`1" =`) is that of the paper: print at actual size (100%).
+- **Save As…** writes a PDF or PNG file, and **Print…** opens the browser's own print window. Nothing is uploaded.
+
+### Manage Markups (your own points and lines)
+
+**Tools ▾ → Manage Markups** opens a small window over the map with the list of markups (A-Z) and **New…** and **Delete** buttons. The window stays open while you work with the map.
+
+- **New…** asks for **Point** or **Line** and the text. Then click the map: a point is one click; a line is a click for each of its points, then a right-click to finish. Esc cancels. The latitude and longitude of the points and the map scale on the screen are saved with it.
+- Every markup is drawn on the map in magenta, with its text beside the point or the middle of the line.
+- Click a markup in the list to center the map on it at the scale it was made at. You can go back with **&lt;Prev**.
+- **Delete** removes the markup picked in the list, after you answer OK (Windows: Yes).
+
+| Version | Where markups are kept |
+|---|---|
+| Windows | `DrawMap_Markups.txt` in `WORKING_FOLDER`, or in the program's folder if `WORKING_FOLDER` is not set. One markup per line, separated by tabs: POINT or LINE, the text, the scale (meters per pixel), then the points as `lon,lat;lon,lat`. |
+| Web | This browser's local storage, one list per data folder, like the bookmarks. |
+
+### Copying a location from Google Maps
+
+Both versions (web and Windows) can take a location back from Google Maps through
+**Tools ▾ → Go to Lat Lon…**. There are two ways to copy it in Google Maps:
+
+**A point on the map (keeps DrawMap's scale)**
+
+1. Right-click the spot on the Google map.
+2. The first line of the menu is its latitude and longitude, for example `43.49260, -70.45340`.
+   Click that line: Google copies it ("Copied to clipboard").
+3. In DrawMap, open **Tools ▾ → Go to Lat Lon…**, click in **Latitude**, press **Ctrl+V** and click
+   **Go to**. The map centers on that spot at its current scale.
+
+**The center of Google's view (takes Google's scale)**
+
+1. Click once in the browser's address bar (it selects the whole address) and press **Ctrl+C**.
+   The address looks like `https://www.google.com/maps/@43.4926,-70.4534,15z/...`; `15z` is
+   Google's zoom level.
+2. In DrawMap, open **Tools ▾ → Go to Lat Lon…**, click in **Latitude**, press **Ctrl+V** and click
+   **Go to**. The map centers on Google's center and takes its scale.
+
+Notes:
+
+- The other way, from DrawMap to Google Maps: **Tools ▾ → Copy Lat Lon**, click the spot, then
+  paste into Google's search box and press Enter.
+- Do not use Google's **Share** button: its short `maps.app.goo.gl` link does not hold the
+  location, and DrawMap says so.
+- In satellite view the address holds a height instead of a zoom level, so DrawMap moves there
+  but keeps its own scale.
+- In the Google Maps phone app, touch and hold a spot: its coordinates appear in the search box
+  at the top, and a tap on them in the panel below copies them.
+
+### Find a name (LOOKUP_FIELDS)
+
+`LAYERn_LOOKUP_FIELDS=StreetName,LCity` adds a **Find &lt;label&gt;…** item (for example
+**Find Street…**) at the top of the **Tools ▾** menu (both versions); every layer with this
+setting gets its own item. Choose it, type a name, or part of one, and press Enter. Case is ignored and names that start with the text are listed
+first. One match zooms straight to it; several open a list showing every field named and the
+number of features. Click a row to zoom to it. The features found are highlighted in yellow
+until Esc or the next Find. Each index is built from its .DBF file at its first Find.
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_LOOKUP_FIELDS` | Fields listed for each match, e.g. `RD1,RD2,TOWN`. |
+| `LAYERn_LOOKUP_SEARCH` | Which of them are searched, e.g. `RD1,RD2` (default: the first). With two or more, `MAIN ST & ELM ST` finds where the two roads meet. |
+| `LAYERn_LOOKUP_SORT` | Fields the match list is sorted by, e.g. `TOWN` (default: names that start with the text first). |
+| `LAYERn_LOOKUP_LABEL` | The menu item's label, e.g. `Intersection` gives **Find Intersection…** (default: the first field). |
+| `LAYERn_LOOKUP_ORDER` | The item's position in the menu, 1 = top (default: the layer number). |
+
+### Find Address (ADDRESS_RANGES)
+
+A line layer with house-number ranges gets a **Find Address…** item (both versions):
+
+```
+LAYER2_ADDRESS_RANGES=L_ADD_FROM,L_ADD_TO,R_ADD_FROM,R_ADD_TO
+LAYER2_ADDRESS_STREET=STREETNAME,SUFFIX
+LAYER2_ADDRESS_TOWN=LCITY
+LAYER2_ADDRESS_ORDER=3
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_ADDRESS_RANGES` | The four number fields: left from, left to, right from, right to. Left and right are as seen looking from the line's first point to its last (the usual E911 convention). |
+| `LAYERn_ADDRESS_STREET` | The street name fields, joined with spaces (`MAIN` + `ST` = `MAIN ST`). |
+| `LAYERn_ADDRESS_TOWN` | The town field (optional). With it, `25 MAIN ST, AUG` finds the town that starts with `AUG`. |
+| `LAYERn_ADDRESS_LABEL` | The menu item's label (default: `Address`). |
+| `LAYERn_ADDRESS_ORDER` | The item's position in the menu, 1 = top (default: the layer number). |
+
+An exact street name comes before names that only start with or contain the text. When the
+number is in no range, the message gives the street's lowest and highest numbers.
+
+### Street suffixes (STREET_SUFFIX_FILE)
+
+```
+STREET_SUFFIX_FILE=Street_Suffixes.csv
+LAYER2_LOOKUP_FIELDS=StreetName,Suffix,LCity
+LAYER2_LOOKUP_SUFFIX=Suffix
+```
+
+| Setting | Meaning |
+|---|---|
+| `STREET_SUFFIX_FILE` | A CSV file whose first row names the columns `SUFFIX` and `VALUE` (for example `ST,STREET`). Find Address, and Find boxes with `LOOKUP_SUFFIX`, get a **List of Suffixes** button: it lists the suffixes, and clicking one puts it at the end of the street (replacing a suffix or full name already there). A full name typed, such as `MAIN STREET`, is searched as `MAIN ST`. The web version looks for the file by name in the opened folder; the Windows version takes a relative path from the configuration file's folder. |
+| `LAYERn_LOOKUP_SUFFIX` | A suffix field searched together with the first search field, so `MAIN ST` finds StreetName `MAIN` with Suffix `ST`. It must also be in `LOOKUP_FIELDS`. |
+
 ## Files
 
 | File | Purpose |
@@ -495,6 +650,9 @@ Bookmarks are kept between sessions:
 | `js/worker.js` | Reads the Shape files, draws the map image, finds features for ID and MapTips, and reads DBF records. Runs in a Web Worker. |
 | `js/namesworker.js` | Reads the `NAMES_FILE` and works out the figures and the lists (the same rules as `NameIndex.vb` in DrawMapPC_Names2). Runs in its own Web Worker. |
 | `js/config.js` | Reads `DrawMap_Names2.cfg`, with the same keys and checks as the Windows program. |
+| `js/savemap.js` | Save or Print Map: the paper sizes and the PDF file. |
+| `js/areatools.js` | Area by polygon, and reading a latitude and longitude. |
+| `js/routing.js`, `js/routeworker.js` | The road network: Route and the two time areas. In their own Web Worker. |
 | `js/geo.js` | UTM, Web Mercator and State Plane to Lat/Lon, and geodetic distance. |
 | `js/sources.js` | Folder access and remembering the folder between visits. |
 | `js/keep.js` | Keeps the published data files in the browser for the next visit. |
