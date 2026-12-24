@@ -13,7 +13,7 @@
 //   is therefore "fewer than 5", never 0, and the totals (and so the shares) are of the babies whose
 //   names are in the file.
 
-import { keptFetch } from './keep.js?v=17';
+import { keptFetch } from './keep.js?v=18';
 
 const ALL_STATES = -2;       // For stat: all the states added together (as in app.js).
 const BOYS = 0, GIRLS = 1;
@@ -97,7 +97,7 @@ class GrowI32 {
 }
 
 /**
- * The index from the compact copy of the names file, <names file>.namesz (DrawMapWeb_Names2\tools\make-names-packed.ps1
+ * The index from the compact copy of the names file, <names file>.namesz (DrawMapWeb2_Names\tools\make-names-packed.ps1
  * writes it and says how it is laid out).  null when it cannot be used (made from another names file, or damaged): the names file is read then.
  */
 async function loadPacked(desc, t0) {

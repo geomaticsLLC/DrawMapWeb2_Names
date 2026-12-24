@@ -181,7 +181,7 @@ export async function findShapeFile(root, shapePath, cache) {
           shp: await folder.file(match.name),
           shx: await companion('.shx'),
           shpz: await companion('.shpz'),       // Compact copy of the .shp (tools/make-packed.ps1), read instead of it.
-          namesz: await companion('.namesz'),   // Compact copy of a names file (DrawMapWeb_Names2\tools\make-names-packed.ps1).
+          namesz: await companion('.namesz'),   // Compact copy of a names file (DrawMapWeb2_Names\tools\make-names-packed.ps1).
           dbf: await companion('.dbf'),
           prj: await companion('.prj'),
           cpg: await companion('.cpg'),

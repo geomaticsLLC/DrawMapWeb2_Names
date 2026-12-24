@@ -1,4 +1,4 @@
-# DrawMapWeb_Names2
+# DrawMapWeb2_Names
 
 DrawMap Names2 in a web browser: the browser copy of DrawMapPC_Names2, the simplified DrawMap for
 first names, and the replacement for DrawMapWeb_Names. It reads `DrawMap_Names2.cfg` (or
@@ -25,8 +25,8 @@ their settings), Elevation (no contour layer), and Route and the two time areas 
 that has them, as in [DrawMapWeb2](https://github.com/geomaticsLLC/DrawMapWeb2). Find ▸ Lat-Lon takes any latitude up to
 90 and any west longitude.
 
-It is published at **https://geomaticsllc.github.io/DrawMapWeb_Names2/**. The US data opens straight away with
-`https://geomaticsllc.github.io/DrawMapWeb_Names2/?data=us`.
+It is published at **https://geomaticsllc.github.io/DrawMapWeb2_Names/**. The US data opens straight away with
+`https://geomaticsllc.github.io/DrawMapWeb2_Names/?data=us`.
 
 The version for phones and tablets is DrawMapPhone2_Names,
 https://geomaticsllc.github.io/DrawMapPhone2_Names/?data=us. It reads the data of this site, so after a change in
