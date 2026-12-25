@@ -446,14 +446,15 @@ LAYER2_MAPTIP_COMMA=F
 | `LAYERn_MAPTIP` | The fields shown, separated by commas. All on one line in the box. |
 | `LAYERn_MAPTIP_COLOR` | The box color, written like `SYMBOL_COLOR` (default: white, like the legend). |
 | `LAYERn_MAPTIP_OPACITY` | How solid the box is, in percent (default: 78, like the legend). |
+| `LAYERn_MAPTIP_SIZE` | The size of the box and its text, in percent, 50 to 300 (default: 100, the size described below). Web only: the Windows program does not have this setting. |
 | `LAYERn_MAPTIP_FIELD_NAMES` | `T` shows each field as `NAME: value`; `F` shows only the values, and leaves out empty ones (default `T`). |
 | `LAYERn_MAPTIP_COMMA` | `T` puts a comma between the fields; `F` only a space (default `F`). |
 | `LAYERn_MAPTIP_FORMAT` | The box's own wording: each `{FIELD}` (one of the `MAPTIP` fields) is replaced by its value, for example `{RD1} & {RD2}` gives `MAIN ST & ELM ST`. It takes the place of `FIELD_NAMES` and `COMMA`. Extra spaces are dropped, and a feature whose fields are all empty gets no MapTip. A field not in `LAYERn_MAPTIP` is an error. A part in square brackets is left out when its fields are all empty: `{ROAD_CLASS}[ {ROADNUM}][, {ROADNAME}]`. `{FIELD:COMMAS}` writes a number with commas: `{POP2025:COMMAS}` gives `12,345`. |
 
-The last five need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
+The last six need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
 
 - The box shows for the nearest feature within 10 feet on the ground and goes away when the
-  mouse moves off it, leaves the map or a button is pressed. Layers that are turned off in the
+  mouse moves off it, leaves the map or a button is pressed. Inside a polygon (such as a county or a lake) it shows anywhere; a point or line within reach comes first, and of polygons that overlap the smallest. Layers that are turned off in the
   legend show no MapTips.
 - The box and its text are 1.5 times as big as in Windows and on the phone, so they are easy to read:
   the text is a little larger than the other text.
@@ -484,13 +485,13 @@ not drawn or labelled, and ID, MapTips and Street View skip it; its check box st
 its name in the legend turns gray. Each value must be a number
 greater than 0, and `MIN_SCALE` must be less than `MAX_SCALE`.
 
-### Manage Bookmarks (saved map views)
+### Bookmarks (saved map views)
 
-Use **Tools ▾ → Manage Bookmarks** to save a map view under a name and go back to it later. Both versions have it.
+Use **Tools ▾ → Bookmarks…** to save a map view under a name and go back to it later. All versions have it.
 
-- **New…** saves the map view now on the screen. Type a name and press Enter. If that name is already in use (capital letters don't count), DrawMap asks before replacing the old view.
+- **New…** saves the map view now on the screen. Type a name and press Enter. If that name is already in use (capital letters don't count), DrawMap asks before replacing the old view. **Mark Here** saves the view under the next number and marks the center of the map with that number.
 - Click a name in the list to zoom to that view. You can go back with **&lt;Prev**.
-- To delete a bookmark, use the **✕** next to its name, then click **Delete?** (web). In Windows, use **Delete ▸ name** and answer Yes.
+- To delete a bookmark, click its name, then **Delete**, and answer OK (Windows: Yes). On the phone, tap the **✕** next to its name, then **Delete?**.
 
 Bookmarks are kept between sessions:
 
@@ -528,10 +529,10 @@ LAYER4_COUNT_SUM=ACRES
 
 **Tools ▾ → Show ▸ → Area within time limit** and **Area by time rings** (Windows, web and the phone version; on the phone a tap takes the place of the left-click) show the roads you can drive to from a point in a given time.
 
-- Left-click the starting point, then type one or more numbers of minutes, for example `5, 10, 15` (up to 5 numbers, 120 at most). The point is moved to the nearest drivable road.
+- Left-click the starting point. For Area within time limit, type one or more numbers of minutes, for example `5, 10, 15` (up to 5 numbers, 120 at most). For Area by time rings, tick 5 to 10 and/or 10 to 15 minutes: only the roads first reached in that time are shaded. The point is moved to the nearest drivable road.
 - The roads you can reach are shaded: the shortest time in green, then orange, red, purple and blue. A box lists the miles of road reached in each time.
-- It uses the same road network, speeds, one-way rules and penalties as **Find Route**, so it is there only when Find Route is.
-- Another left-click makes a new area. A right-click ends the tool (the area stays on the map); Esc removes the area.
+- It uses the same road network, speeds, one-way rules and penalties as Route, so it is there only when Route is.
+- Another left-click makes a new area. Esc, Cancel or another tool ends the tool and removes the area. On the phone, **End** stops the tool and **✕** removes the area.
 
 ### Save or Print Map
 
@@ -543,9 +544,9 @@ legend, the scale with the north arrow, and the date can each be left off, and a
 - The legend lists only the layers that are drawn. The scale (`1" =`) is that of the paper: print at actual size (100%).
 - **Save As…** writes a PDF or PNG file, and **Print…** opens the browser's own print window. Nothing is uploaded.
 
-### Manage Markups (your own points and lines)
+### Markups (your own points and lines)
 
-**Tools ▾ → Manage Markups** opens a small window over the map with the list of markups (A-Z) and **New…** and **Delete** buttons. The window stays open while you work with the map.
+**Tools ▾ → Markups…** opens a small window over the map with the list of markups (A-Z) and **New…** and **Delete** buttons. The window stays open while you work with the map.
 
 - **New…** asks for **Point** or **Line** and the text. Then click the map: a point is one click; a line is a click for each of its points, then a right-click to finish. Esc cancels. The latitude and longitude of the points and the map scale on the screen are saved with it.
 - Every markup is drawn on the map in magenta, with its text beside the point or the middle of the line.
@@ -560,14 +561,14 @@ legend, the scale with the north arrow, and the date can each be left off, and a
 ### Copying a location from Google Maps
 
 Both versions (web and Windows) can take a location back from Google Maps through
-**Tools ▾ → Go to Lat Lon…**. There are two ways to copy it in Google Maps:
+**Tools ▾ → Find ▸ → Lat-Lon…**. There are two ways to copy it in Google Maps:
 
 **A point on the map (keeps DrawMap's scale)**
 
 1. Right-click the spot on the Google map.
 2. The first line of the menu is its latitude and longitude, for example `43.49260, -70.45340`.
    Click that line: Google copies it ("Copied to clipboard").
-3. In DrawMap, open **Tools ▾ → Go to Lat Lon…**, click in **Latitude**, press **Ctrl+V** and click
+3. In DrawMap, open **Tools ▾ → Find ▸ → Lat-Lon…**, click in **Latitude**, press **Ctrl+V** and click
    **Go to**. The map centers on that spot at its current scale.
 
 **The center of Google's view (takes Google's scale)**
@@ -575,12 +576,12 @@ Both versions (web and Windows) can take a location back from Google Maps throug
 1. Click once in the browser's address bar (it selects the whole address) and press **Ctrl+C**.
    The address looks like `https://www.google.com/maps/@43.4926,-70.4534,15z/...`; `15z` is
    Google's zoom level.
-2. In DrawMap, open **Tools ▾ → Go to Lat Lon…**, click in **Latitude**, press **Ctrl+V** and click
+2. In DrawMap, open **Tools ▾ → Find ▸ → Lat-Lon…**, click in **Latitude**, press **Ctrl+V** and click
    **Go to**. The map centers on Google's center and takes its scale.
 
 Notes:
 
-- The other way, from DrawMap to Google Maps: **Tools ▾ → Copy Lat Lon**, click the spot, then
+- The other way, from DrawMap to Google Maps: **Tools ▾ → Show ▸ → Lat-Lon**, click the spot, then
   paste into Google's search box and press Enter.
 - Do not use Google's **Share** button: its short `maps.app.goo.gl` link does not hold the
   location, and DrawMap says so.
@@ -591,8 +592,7 @@ Notes:
 
 ### Find a name (LOOKUP_FIELDS)
 
-`LAYERn_LOOKUP_FIELDS=StreetName,LCity` adds a **Find &lt;label&gt;…** item (for example
-**Find Street…**) at the top of the **Tools ▾** menu (both versions); every layer with this
+`LAYERn_LOOKUP_FIELDS=StreetName,LCity` adds an item with its label (for example **Street…**) to the **Tools ▾ → Find ▸** list (Windows, web and the phone version); every layer with this
 setting gets its own item. Choose it, type a name, or part of one, and press Enter. Case is ignored and names that start with the text are listed
 first. One match zooms straight to it; several open a list showing every field named and the
 number of features. Click a row to zoom to it. The features found are highlighted in yellow
@@ -603,12 +603,12 @@ until Esc or the next Find. Each index is built from its .DBF file at its first 
 | `LAYERn_LOOKUP_FIELDS` | Fields listed for each match, e.g. `RD1,RD2,TOWN`. |
 | `LAYERn_LOOKUP_SEARCH` | Which of them are searched, e.g. `RD1,RD2` (default: the first). With two or more, `MAIN ST & ELM ST` finds where the two roads meet. |
 | `LAYERn_LOOKUP_SORT` | Fields the match list is sorted by, e.g. `TOWN` (default: names that start with the text first). |
-| `LAYERn_LOOKUP_LABEL` | The menu item's label, e.g. `Intersection` gives **Find Intersection…** (default: the first field). |
+| `LAYERn_LOOKUP_LABEL` | The menu item's label, e.g. `Intersection` gives **Intersection…** (default: the first field). |
 | `LAYERn_LOOKUP_ORDER` | The item's position in the menu, 1 = top (default: the layer number). |
 
 ### Find Address (ADDRESS_RANGES)
 
-A line layer with house-number ranges gets a **Find Address…** item (both versions):
+A line layer with house-number ranges gets an **Address…** item in the **Tools ▾ → Find ▸** list (Windows, web and the phone version):
 
 ```
 LAYER2_ADDRESS_RANGES=L_ADD_FROM,L_ADD_TO,R_ADD_FROM,R_ADD_TO
@@ -638,7 +638,7 @@ LAYER2_LOOKUP_SUFFIX=Suffix
 
 | Setting | Meaning |
 |---|---|
-| `STREET_SUFFIX_FILE` | A CSV file whose first row names the columns `SUFFIX` and `VALUE` (for example `ST,STREET`). Find Address, and Find boxes with `LOOKUP_SUFFIX`, get a **List of Suffixes** button: it lists the suffixes, and clicking one puts it at the end of the street (replacing a suffix or full name already there). A full name typed, such as `MAIN STREET`, is searched as `MAIN ST`. The web version looks for the file by name in the opened folder; the Windows version takes a relative path from the configuration file's folder. |
+| `STREET_SUFFIX_FILE` | A CSV file whose first row names the columns `SUFFIX` and `VALUE` (for example `ST,STREET`). Find ▸ Address, and the other Find boxes with `LOOKUP_SUFFIX`, get a **List of Suffixes** button: it lists the suffixes, and clicking one puts it at the end of the street (replacing a suffix or full name already there). A full name typed, such as `MAIN STREET`, is searched as `MAIN ST`. The web version looks for the file by name in the opened folder; the Windows version takes a relative path from the configuration file's folder. |
 | `LAYERn_LOOKUP_SUFFIX` | A suffix field searched together with the first search field, so `MAIN ST` finds StreetName `MAIN` with Suffix `ST`. It must also be in `LOOKUP_FIELDS`. |
 
 ## Files
