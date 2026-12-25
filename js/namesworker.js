@@ -13,7 +13,7 @@
 //   is therefore "fewer than 5", never 0, and the totals (and so the shares) are of the babies whose
 //   names are in the file.
 
-import { keptFetch } from './keep.js?v=19';
+import { keptFetch } from './keep.js?v=20';
 
 const ALL_STATES = -2;       // For stat: all the states added together (as in app.js).
 const BOYS = 0, GIRLS = 1;

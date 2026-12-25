@@ -5,7 +5,10 @@
 # browser is current, and Shape and .DBF files their head (the header, base64; a file up to 600 bytes: all of it), so the page need
 # not ask for those few bytes.
 # Run it after adding, removing or replacing files in data\.
-param([string]$Root = (Join-Path $PSScriptRoot '..\data'))
+param(
+    [string]$Root = (Join-Path $PSScriptRoot '..\data'),
+    [string]$LeaveOut = '^US_(Lakes|Rivers|Small_Streams)'      # Files of layers this app does not draw: not listed.
+)
 
 function Get-Head([IO.FileInfo]$f) {
     $n = if ($f.Length -le 600) { [int]$f.Length } elseif ($f.Extension -eq '.shp') { 100 } elseif ($f.Extension -eq '.dbf') { -1 } else { 0 }
@@ -22,7 +25,7 @@ function Get-Head([IO.FileInfo]$f) {
 Get-ChildItem -LiteralPath $Root -Directory | ForEach-Object {
     $dir = $_
     $items = New-Object System.Collections.ArrayList
-    foreach ($f in Get-ChildItem -LiteralPath $dir.FullName -File | Where-Object { $_.Name -ne 'files.json' } | Sort-Object Name) {
+    foreach ($f in Get-ChildItem -LiteralPath $dir.FullName -File | Where-Object { $_.Name -ne 'files.json' -and $_.Name -notmatch $LeaveOut } | Sort-Object Name) {
         $item = [ordered]@{ name = $f.Name; kind = 'file'; size = $f.Length; hash = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.Substring(0, 16).ToLowerInvariant() }
         $head = Get-Head $f
         if ($head) { $item.head = $head }

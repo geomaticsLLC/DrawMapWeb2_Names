@@ -32,7 +32,8 @@ The version for phones and tablets is DrawMapPhone2_Names,
 https://geomaticsllc.github.io/DrawMapPhone2_Names/?data=us. It reads the data of this site, so after a change in
 `data/us/` run its `tools/make-manifest.ps1` and publish it too.
 
-`data/us/` holds the same US data as DrawMapWeb_Names, with its own `DrawMap_Names2.txt`; open it with
+`data/us/` holds the US states, counties, major roads and first names, with its own `DrawMap_Names2.txt`. The lakes, rivers
+and small streams of DrawMapPC2_Names are not on this map; open it with
 **Show the US data** on the start page or `?data=us`. Your own data opens with **Open Folder…** (a folder
 on your own computer that holds the configuration file and the files it names). After changing a file in `data/us/`,
 run `tools/make-packed.ps1` (when it is a Shape file) and `tools/make-manifest.ps1`, then `tools/set-version.ps1`. Then push. Anything in `data/` can be
@@ -40,7 +41,7 @@ downloaded by anyone.
 
 The states (the layer with `LAYERn_NAMES_FILE`, 1 MB) are downloaded first; the map is then on the screen and every button
 works. The other layers follow one after another, those the map shows first and the smallest first, and layers that are
-turned off or drawn only when zoomed in (`LAYERn_MAX_SCALE`, here the small streams) last. Until then the status bar says
+turned off or drawn only when zoomed in (`LAYERn_MAX_SCALE`) last. Until then the status bar says
 `loading...` for them. They wait while the names are being read. Without a `NAMES_FILE`, only the layers with
 `LAYERn_MAX_SCALE` come later.
 
@@ -134,17 +135,12 @@ exactly. It is 40.1 MB (2.0 million points of the 13.6 million, 14.8%). The reco
 .cpg and .colors files are the same, so the road colors, widths and MapTips do not change. At
 1" = 3,580 ft the two look the same.
 
-`US_Small_Streams_Web.shp` is the small streams done the same way at 20 meters (`20m`): 72.0 MB
-instead of 137.2 MB (4.1 million points of 8.2 million, 50%; 91,657 shared vertices kept joined).
-These streams come from 1:1,000,000 maps, whose points are already far apart, so 5 m removed only
-20% (110.6 MB, still too big); their own accuracy is a few hundred meters, so 20 m loses nothing
-real. Tried: 10 m 91.8 MB, 30 m 61.4 MB, 50 m 49.7 MB. At 1" = 14,300 ft (2.7 mi) the two look the same.
 `/simplify` is described in DrawMap ReadMe.docx (SIMPLIFYING A SHAPE FILE); its summary has only
 counts and sizes, and it checks its own output.
 
-`data/us/DrawMap_Names2.txt` is the web copy of `DrawMap_Names2.CFG`: the same settings, but `LAYER2`
-names `US_Major_Roads_Web.shp`, `LAYER5` `US_Small_Streams_Web.shp` and `LAYER1_NAMES_FILE`
-`COMBINED-Sorted.txt.gz`, and the two corner lines are on, around the 48 states.
+`data/us/DrawMap_Names2.txt` is the web copy of `DrawMap_Names2.CFG`: the same settings, but without the
+lakes, rivers and small streams (so the state and county colors are `LAYER3` and `LAYER4`); `LAYER2` names
+`US_Major_Roads_Web.shp` and `LAYER1_NAMES_FILE` `COMBINED-Sorted.txt.gz`, and the two corner lines are on, around the 48 states.
 
 For the roads, 2 m would give about 57 MB, 10 m 31 MB and 20 m 25 MB. After making a new copy, put
 it in `data/us/` too, run `tools/make-manifest.ps1` and `tools/set-version.ps1`, and push.
