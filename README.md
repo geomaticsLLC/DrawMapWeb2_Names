@@ -32,8 +32,8 @@ The version for phones and tablets is DrawMapPhone2_Names,
 https://geomaticsllc.github.io/DrawMapPhone2_Names/?data=us. It reads the data of this site, so after a change in
 `data/us/` run its `tools/make-manifest.ps1` and publish it too.
 
-`data/us/` holds the US states, counties, major roads and first names, with its own `DrawMap_Names2.txt`. The lakes, rivers
-and small streams of DrawMapPC2_Names are not on this map; open it with
+`data/us/` holds the US states, counties, major roads and first names, with its own `DrawMap_Names2.txt`: the same
+layers as DrawMapPC2_Names. Open it with
 **Show the US data** on the start page or `?data=us`. Your own data opens with **Open Folder…** (a folder
 on your own computer that holds the configuration file and the files it names). After changing a file in `data/us/`,
 run `tools/make-packed.ps1` (when it is a Shape file) and `tools/make-manifest.ps1`, then `tools/set-version.ps1`. Then push. Anything in `data/` can be
@@ -138,8 +138,7 @@ exactly. It is 40.1 MB (2.0 million points of the 13.6 million, 14.8%). The reco
 `/simplify` is described in DrawMap ReadMe.docx (SIMPLIFYING A SHAPE FILE); its summary has only
 counts and sizes, and it checks its own output.
 
-`data/us/DrawMap_Names2.txt` is the web copy of `DrawMap_Names2.CFG`: the same settings, but without the
-lakes, rivers and small streams (so the state and county colors are `LAYER3` and `LAYER4`); `LAYER2` names
+`data/us/DrawMap_Names2.txt` is the web copy of `DrawMap_Names2.CFG`: the same settings, but `LAYER2` names
 `US_Major_Roads_Web.shp` and `LAYER1_NAMES_FILE` `COMBINED-Sorted.txt.gz`, and the two corner lines are on, around the 48 states.
 
 For the roads, 2 m would give about 57 MB, 10 m 31 MB and 20 m 25 MB. After making a new copy, put
